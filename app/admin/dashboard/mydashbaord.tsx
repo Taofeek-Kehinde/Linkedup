@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, useCallback } from "react";
-import { CalendarPlus, Camera, Link2, Users } from "lucide-react";
+import { CalendarDays, CalendarPlus, Camera, Link2, Users, Video } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import {
@@ -234,6 +234,7 @@ export default function MyDashboard() {
             type="button"
             title="Open event options"
           >
+            <CalendarDays className="h-3.5 w-3.5 text-amber-300" aria-hidden="true" />
             EVENTS
           </button>
           <button
@@ -246,6 +247,7 @@ export default function MyDashboard() {
             title="Open proof options"
           >
             PROOF
+            <Video className="h-3.5 w-3.5 text-rose-400" aria-hidden="true" />
           </button>
         </div>
       </main>

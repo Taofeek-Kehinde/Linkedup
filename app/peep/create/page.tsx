@@ -60,6 +60,7 @@ export default function CreatePeepPage() {
   return (
     <SelfieCapture
       variant="peep"
+      recordOnCameraChoice
       onCapture={publishPeep}
       onBack={() => router.push('/')}
       isLoading={isUploading}

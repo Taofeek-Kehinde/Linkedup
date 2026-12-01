@@ -39,10 +39,6 @@ export default function RootLayout({
 
       <RegisterSW />
       <InstallApp />
-        {/* GLOBAL HEADER WITH LOGO */}
-        <header className="w-full flex items-center px-6 py-4 border-b border-border">
-         
-        </header>
 
         {/* PAGE CONTENT */}
         <main>{children}</main>

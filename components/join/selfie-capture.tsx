@@ -10,6 +10,7 @@ const RECORD_DURATION = 3 // seconds
 
 interface SelfieCaptureProps {
   variant?: 'default' | 'peep'
+  recordOnCameraChoice?: boolean
   username?: string
   onCapture: (blob: Blob | null) => void
   onBack: () => void
@@ -17,11 +18,12 @@ interface SelfieCaptureProps {
   error: string | null
 }
 
-export function SelfieCapture({ variant = 'default', username, onCapture, onBack, isLoading, error }: SelfieCaptureProps) {
+export function SelfieCapture({ variant = 'default', recordOnCameraChoice = false, username, onCapture, onBack, isLoading, error }: SelfieCaptureProps) {
   const videoRef = useRef<HTMLVideoElement>(null)
   const streamRef = useRef<MediaStream | null>(null)
   const mediaRecorderRef = useRef<MediaRecorder | null>(null)
   const cameraRequestIdRef = useRef(0)
+  const recordWhenCameraReadyRef = useRef(false)
   const chunksRef = useRef<Blob[]>([])
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null)
   const previewVideoRef = useRef<HTMLVideoElement>(null)
@@ -90,9 +92,14 @@ export function SelfieCapture({ variant = 'default', username, onCapture, onBack
         await videoRef.current.play().catch(() => {})
         if (requestId !== cameraRequestIdRef.current) return
         setCameraActive(true)
+        if (recordWhenCameraReadyRef.current) {
+          recordWhenCameraReadyRef.current = false
+          startRecording()
+        }
       }
     } catch (err) {
       if (requestId !== cameraRequestIdRef.current) return
+      recordWhenCameraReadyRef.current = false
       console.error('Camera error:', err)
       setCameraError('Could not access camera. Please allow camera access and try again.')
       setCameraActive(false)
@@ -229,6 +236,20 @@ export function SelfieCapture({ variant = 'default', username, onCapture, onBack
     onCapture(finalBlob)
   }
 
+  function recordWithCamera(mode: 'user' | 'environment') {
+    if (facingMode === mode && cameraActive && streamRef.current) {
+      startRecording()
+      return
+    }
+
+    recordWhenCameraReadyRef.current = true
+    if (facingMode !== mode) {
+      setFacingMode(mode)
+    } else if (cameraError) {
+      void startCamera()
+    }
+  }
+
   function toggleCamera() {
     if (variant === 'peep' && isPhone && !isRecording && !capturedVideoUrl) {
       setFacingMode(prev => prev === 'user' ? 'environment' : 'user')
@@ -297,7 +318,7 @@ export function SelfieCapture({ variant = 'default', username, onCapture, onBack
 
         {/* Camera Card */}
         <Card className={variant === 'peep'
-          ? 'flex min-h-0 flex-1 flex-col border-0 bg-transparent text-white shadow-none'
+          ? 'flex min-h-0 flex-1 flex-col gap-3 border-0 bg-transparent py-0 text-white shadow-none'
           : 'border-border/50 bg-card/50 backdrop-blur-sm overflow-hidden'}
         >
           <CardContent className={variant === 'peep'
@@ -305,7 +326,7 @@ export function SelfieCapture({ variant = 'default', username, onCapture, onBack
             : 'p-0'}
           >
             <div className={variant === 'peep'
-              ? 'relative h-[min(92vw,58dvh,640px)] w-[min(92vw,58dvh,640px)] shrink-0 overflow-hidden rounded-full border border-emerald-500/50 bg-black shadow-[0_0_60px_rgba(0,168,132,0.12)]'
+              ? 'relative h-[min(92vw,58dvh,640px,calc(100dvh-22rem))] w-[min(92vw,58dvh,640px,calc(100dvh-22rem))] shrink-0 overflow-hidden rounded-full border border-emerald-500/50 bg-black shadow-[0_0_60px_rgba(0,168,132,0.12)]'
               : 'relative aspect-square bg-black'}
             >
 {/* Live camera preview (before and during recording - single element to preserve stream) */}
@@ -420,31 +441,60 @@ export function SelfieCapture({ variant = 'default', username, onCapture, onBack
               )}
             </div>
             {variant === 'peep' && !capturedVideoUrl && !isRecording && (
-              <div className="flex items-center justify-center gap-5">
-                {isPhone ? (
+              recordOnCameraChoice ? (
+                <div className="flex items-center justify-center gap-10">
+                  <Button
+                    variant="ghost"
+                    aria-label="Record a 3-second selfie"
+                    className="h-auto min-w-16 flex-col gap-1.5 p-0 text-xs text-zinc-400 hover:bg-transparent hover:text-white"
+                    onClick={() => recordWithCamera('user')}
+                    disabled={isLoading}
+                  >
+                    <span className="flex h-11 w-11 items-center justify-center rounded-full bg-white/10 transition-colors hover:bg-white/20">
+                      <Camera className="h-5 w-5 text-white" />
+                    </span>
+                    Selfie
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    aria-label="Record a 9-second back-camera video"
+                    className="h-auto min-w-16 flex-col gap-1.5 p-0 text-xs text-zinc-400 hover:bg-transparent hover:text-white"
+                    onClick={() => recordWithCamera('environment')}
+                    disabled={isLoading}
+                  >
+                    <span className="flex h-11 w-11 items-center justify-center rounded-full bg-white/10 transition-colors hover:bg-white/20">
+                      <Camera className="h-5 w-5 text-white" />
+                    </span>
+                    Back cam
+                  </Button>
+                </div>
+              ) : (
+                <div className="flex items-center justify-center gap-5">
+                  {isPhone ? (
+                    <Button
+                      size="icon"
+                      variant="secondary"
+                      aria-label={facingMode === 'user' ? 'Switch to back camera' : 'Switch to front camera'}
+                      className="h-11 w-11 rounded-full bg-white/10 hover:bg-white/20"
+                      onClick={toggleCamera}
+                    >
+                      <RotateCcw className="h-5 w-5 text-white" />
+                    </Button>
+                  ) : (
+                    <div className="h-11 w-11" aria-hidden="true" />
+                  )}
                   <Button
                     size="icon"
-                    variant="secondary"
-                    aria-label={facingMode === 'user' ? 'Switch to back camera' : 'Switch to front camera'}
-                    className="h-11 w-11 rounded-full bg-white/10 hover:bg-white/20"
-                    onClick={toggleCamera}
+                    aria-label="Start recording"
+                    className="h-14 w-14 rounded-full bg-red-500 shadow-lg shadow-red-950/50 ring-4 ring-red-500/15 hover:bg-red-600"
+                    onClick={startRecording}
+                    disabled={!cameraActive}
                   >
-                    <RotateCcw className="h-5 w-5 text-white" />
+                    <Video className="h-6 w-6 text-white" />
                   </Button>
-                ) : (
                   <div className="h-11 w-11" aria-hidden="true" />
-                )}
-                <Button
-                  size="icon"
-                  aria-label="Start recording"
-                  className="h-14 w-14 rounded-full bg-red-500 shadow-lg shadow-red-950/50 ring-4 ring-red-500/15 hover:bg-red-600"
-                  onClick={startRecording}
-                  disabled={!cameraActive}
-                >
-                  <Video className="h-6 w-6 text-white" />
-                </Button>
-                <div className="h-11 w-11" aria-hidden="true" />
-              </div>
+                </div>
+              )
             )}
             {variant === 'peep' && audioUnavailable && (
               <p className="max-w-sm text-center text-sm text-amber-300" role="status">
@@ -483,7 +533,7 @@ export function SelfieCapture({ variant = 'default', username, onCapture, onBack
             {error && (
               <p className={`text-center text-sm ${variant === 'peep' ? 'text-red-300' : 'text-destructive'}`} role="alert">{error}</p>
             )}
-            {!isRecording && (
+            {!isRecording && !recordOnCameraChoice && (
               <p className={`text-center text-sm ${variant === 'peep' ? 'text-zinc-500' : 'text-muted-foreground'}`}>
                 {variant === 'peep' ? 'Tap the red button when you are ready to record.' : 'Record a 3-second video to continue'}
               </p>
@@ -498,7 +548,7 @@ export function SelfieCapture({ variant = 'default', username, onCapture, onBack
             Back
           </Button>
         </div>}
-        {variant === 'peep' && (
+        {variant === 'peep' && !recordOnCameraChoice && (
           <div className="flex items-center justify-center gap-2 text-center text-xs text-zinc-500">
             <Link2 className="h-3.5 w-3.5" />
             Publish to get a private link that expires after 3 hours.
