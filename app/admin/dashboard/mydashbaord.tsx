@@ -1,8 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, useCallback } from "react";
-import Image from "next/image";
-import { Camera, Link2 } from "lucide-react";
+import { CalendarPlus, Camera, Link2, Users } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import {
@@ -14,25 +13,23 @@ import {
 } from "@/components/ui/sheet";
 import styles from "./mydashbaord.module.css";
 
-const smileImages = [
-  "one.jpg",
-  "two.jpg",
-  "three.jpg",
-  "four.jpg",
-  "five.jpg",
-  "six.jpg",
-  "seven.jpg",
-  "eight.jpg",
-  "nine.jpg",
-  "ten.jpg",
-];
-
 type ActiveEvent = {
   id: string;
   event_code: string;
   location: string | null;
   show_name: string | null;
 };
+
+const stageImages = [
+  "/smiles/one.jpg",
+  "/smiles/two.jpg",
+  "/smiles/three.jpg",
+  "/smiles/four.jpg",
+  "/smiles/five.jpg",
+  "/smiles/six.jpg",
+  "/smiles/seven.jpg",
+  "/smiles/eight.jpg",
+];
 
 // ── Component ────────────────────────────────────────────────────
 export default function MyDashboard() {
@@ -44,8 +41,8 @@ export default function MyDashboard() {
   const [joinLink, setJoinLink] = useState<string>("");
   const [copyLabel, setCopyLabel] = useState<string>("Copy link");
   const [pullupUrl, setPullupUrl] = useState<string>("");
-  const [activeSmileIndex, setActiveSmileIndex] = useState(0);
-  const [currentTime, setCurrentTime] = useState("--:--:--");
+  const [stageCountdown, setStageCountdown] = useState(47 * 60 * 60 + 12 * 60 + 33);
+  const [isEventSheetOpen, setIsEventSheetOpen] = useState(false);
   const [isPeepSheetOpen, setIsPeepSheetOpen] = useState(false);
   const [isCreatingPeepRequest, setIsCreatingPeepRequest] = useState(false);
   const [peepRequestError, setPeepRequestError] = useState<string | null>(null);
@@ -53,29 +50,15 @@ export default function MyDashboard() {
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
-    const updateTime = () => {
-      setCurrentTime(
-        new Intl.DateTimeFormat(undefined, {
-          hour: "2-digit",
-          minute: "2-digit",
-          second: "2-digit",
-          hour12: false,
-        }).format(new Date())
-      );
-    };
-
-    updateTime();
-    const intervalId = window.setInterval(updateTime, 1000);
-    return () => window.clearInterval(intervalId);
-  }, []);
-
-  useEffect(() => {
     const intervalId = window.setInterval(() => {
-      setActiveSmileIndex((index) => (index + 1) % smileImages.length);
-    }, 3000);
-
+      setStageCountdown((seconds) => (seconds > 0 ? seconds - 1 : 47 * 60 * 60 + 12 * 60 + 33));
+    }, 1000);
     return () => window.clearInterval(intervalId);
   }, []);
+
+  const countdownText = `${String(Math.floor(stageCountdown / 3600)).padStart(2, "0")}:${String(
+    Math.floor((stageCountdown % 3600) / 60)
+  ).padStart(2, "0")}:${String(stageCountdown % 60).padStart(2, "0")}`;
 
   useEffect(() => {
     let ignore = false;
@@ -148,12 +131,8 @@ export default function MyDashboard() {
   }, []);
 
   // ── handlers ──────────────────────────────────────────────────
-  const handleBrowseEvents = useCallback(() => {
-    window.location.href = "/events";
-  }, []);
-
-  const handleCreateQR = useCallback(() => {
-    window.location.href = "/admin/create";
+  const handleOpenEventOptions = useCallback(() => {
+    setIsEventSheetOpen(true);
   }, []);
 
   const handleRequestPeep = useCallback(async () => {
@@ -196,13 +175,8 @@ export default function MyDashboard() {
   // ── render ────────────────────────────────────────────────────
   return (
     <div className={styles.page}>
-      {/* Toast */}
       {toastMessage ? <div className={styles.toast}>{toastMessage}</div> : null}
-
-      {/* Background */}
-      <div className={styles.background}>
-        <div className={styles.blurOverlay} />
-      </div>
+      <div className={styles.gridGlow} aria-hidden="true" />
 
       {/* Invite modal */}
       {isInviteOpen && (
@@ -227,87 +201,100 @@ export default function MyDashboard() {
         </div>
       )}
 
-      {/* Glass card */}
-      <div className={styles.glassCard}>
-        <div className={styles.glassReflection}></div>
+      <main className={styles.stageCard} aria-label="Talking Stage dashboard">
+        <header className={styles.stageHeader}>
+          <h1>TALKINGSTAGE</h1>
+          <p>START TALKING</p>
+        </header>
 
-        {/* Center label */}
         <button
-          className={styles.timerOuter}
-          onClick={() => {
-            setPeepRequestError(null);
-            setIsPeepSheetOpen(true);
-          }}
+          className={styles.stageButton}
+          onClick={handleClockClick}
           type="button"
-          aria-label="Create a Peep"
-          title="Record a 3-second Peep"
+          disabled={!pullupUrl}
+          aria-label={pullupUrl ? "Open stage link" : "Stage countdown"}
         >
-          <div className={styles.timerGlow}></div>
-          <div className={styles.timerInner}>
-            {smileImages.map((image, index) => (
-              <Image
-                key={image}
-                src={`/smiles/${image}`}
-                alt=""
-                fill
-                loading="eager"
-                unoptimized
-                sizes="128px"
-                style={{
-                  opacity: index === activeSmileIndex ? 1 : 0,
-                  transition: "opacity 300ms ease-in-out",
-                }}
-                className={styles.timerImage}
-              />
+          <span className={styles.ringArc} aria-hidden="true" />
+          <span className={styles.stagePhoto} aria-hidden="true">
+            {stageImages.map((image, index) => (
+              <img key={image} src={image} alt="" style={{ animationDelay: `${index * 3}s` }} />
             ))}
-            <span className={styles.timerImageOverlay} aria-hidden="true" />
-            <div className={styles.timerText}>
-              <span className={styles.timerValue}>PEEP</span>
-            </div>
-          </div>
+          </span>
+          <span className={styles.stageContent}>
+            <strong>STAGE</strong>
+            <b>2 DAYS TO GO</b>
+            <span>{countdownText}</span>
+          </span>
         </button>
 
-        {/* Description */}
-        <div className={styles.descriptionWrap}>
-          <div className={styles.descriptionTrack}>
-            <div className={styles.description}>REAL FACES in the MOMENT</div>
-            <div className={styles.description}>... No Filters. No Fakes. No History</div>
-          </div>
-          <span className={styles.descriptionDivider} />
-        </div>
-
-        {/* Buttons – Always accessible */}
         <div className={styles.buttonRow}>
           <button
             className={styles.actionButtonLink}
-            onClick={handleBrowseEvents}
+            onClick={handleOpenEventOptions}
             type="button"
-            title="Browse live events"
+            title="Open event options"
           >
-            JOIN
+            EVENTS
           </button>
           <button
             className={styles.actionButtonShowup}
-            onClick={handleCreateQR}
+            onClick={() => {
+              setPeepRequestError(null);
+              setIsPeepSheetOpen(true);
+            }}
             type="button"
-            title="Create QR Event"
+            title="Open proof options"
           >
-            CREATE
+            PROOF
           </button>
         </div>
-      </div>
+      </main>
 
-      <button
-        className={`${styles.clockDisplay} ${pullupUrl ? styles.clockConfigured : ""}`}
-        onClick={handleClockClick}
-        type="button"
-        disabled={!pullupUrl}
-        aria-label={pullupUrl ? "Open configured link" : "No redirect link configured"}
-        title={pullupUrl ? "Open configured link" : "Set a redirect URL in the admin page"}
-      >
-        <span className={styles.clockIndicator} aria-hidden="true" />
-        <span className={styles.clockValue} aria-label={`Current local time ${currentTime}`}>{currentTime}</span>
-      </button>
+      <Sheet open={isEventSheetOpen} onOpenChange={setIsEventSheetOpen}>
+        <SheetContent
+          side="bottom"
+          className="rounded-t-3xl border-white/10 bg-zinc-950 px-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-3 text-white sm:px-8"
+        >
+          <SheetHeader className="px-0 text-left">
+            <SheetTitle className="text-xl text-white">Events</SheetTitle>
+            <SheetDescription className="text-zinc-400">
+              Join an existing event or create a new one.
+            </SheetDescription>
+          </SheetHeader>
+          <div className="mt-2 grid gap-3 sm:grid-cols-2">
+            <Button
+              className="h-auto min-h-20 justify-start rounded-2xl bg-gradient-to-r from-red-600 to-rose-500 px-5 py-4 text-left text-white shadow-lg shadow-red-950/30 hover:from-red-500 hover:to-rose-400"
+              onClick={() => {
+                setIsEventSheetOpen(false);
+                window.location.href = "/events";
+              }}
+            >
+              <span className="flex h-11 w-11 items-center justify-center rounded-full bg-white/15">
+                <Users className="h-5 w-5" />
+              </span>
+              <span className="flex flex-col items-start gap-1">
+                <span className="font-semibold">JOIN AN EVENT</span>
+                <span className="text-xs font-normal text-white/80">Find and join an event</span>
+              </span>
+            </Button>
+            <Button
+              className="h-auto min-h-20 justify-start rounded-2xl border border-emerald-400/25 bg-gradient-to-r from-emerald-700 to-teal-600 px-5 py-4 text-left text-white shadow-lg shadow-emerald-950/30 hover:from-emerald-600 hover:to-teal-500"
+              onClick={() => {
+                setIsEventSheetOpen(false);
+                window.location.href = "/admin/create";
+              }}
+            >
+              <span className="flex h-11 w-11 items-center justify-center rounded-full bg-white/15">
+                <CalendarPlus className="h-5 w-5" />
+              </span>
+              <span className="flex flex-col items-start gap-1">
+                <span className="font-semibold">CREATE AN EVENT</span>
+                <span className="text-xs font-normal text-white/80">Set up your event</span>
+              </span>
+            </Button>
+          </div>
+        </SheetContent>
+      </Sheet>
 
       <Sheet open={isPeepSheetOpen} onOpenChange={setIsPeepSheetOpen}>
         <SheetContent
@@ -356,11 +343,6 @@ export default function MyDashboard() {
         </SheetContent>
       </Sheet>
 
-      {/* Footer */}
-      <div className={styles.footer}>
-        <h1>TalkingStage</h1>
-        <p>&copy; MIKI - +2349033666403</p>
-      </div>
     </div>
   );
 }

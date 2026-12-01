@@ -21,23 +21,30 @@ export function SelfieCapture({ variant = 'default', username, onCapture, onBack
   const videoRef = useRef<HTMLVideoElement>(null)
   const streamRef = useRef<MediaStream | null>(null)
   const mediaRecorderRef = useRef<MediaRecorder | null>(null)
+  const cameraRequestIdRef = useRef(0)
   const chunksRef = useRef<Blob[]>([])
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null)
   const previewVideoRef = useRef<HTMLVideoElement>(null)
   
   const [cameraActive, setCameraActive] = useState(false)
   const [cameraError, setCameraError] = useState<string | null>(null)
+  const [audioUnavailable, setAudioUnavailable] = useState(false)
   const [recordingError, setRecordingError] = useState<string | null>(null)
   const [isRecording, setIsRecording] = useState(false)
   const [countdown, setCountdown] = useState(RECORD_DURATION)
   const [capturedVideoUrl, setCapturedVideoUrl] = useState<string | null>(null)
   const [facingMode, setFacingMode] = useState<'user' | 'environment'>('user')
+  const [isPhone, setIsPhone] = useState(false)
+
+  const recordingDuration = variant === 'peep' && facingMode === 'environment' ? 9 : RECORD_DURATION
 
   const startCamera = useCallback(async () => {
     if (streamRef.current) return
 
+    const requestId = ++cameraRequestIdRef.current
     try {
       setCameraError(null)
+      setAudioUnavailable(false)
       const videoConstraints: MediaTrackConstraints = variant === 'peep'
         ? {
             facingMode,
@@ -51,19 +58,41 @@ export function SelfieCapture({ variant = 'default', username, onCapture, onBack
             height: { ideal: 640 },
           }
 
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: videoConstraints,
-        audio: true,
-      })
+      let stream: MediaStream
+      let microphoneUnavailable = false
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: videoConstraints,
+          audio: variant !== 'peep' || facingMode === 'environment',
+        })
+      } catch (audioOrCameraError) {
+        if (requestId !== cameraRequestIdRef.current) return
+        if (variant !== 'peep' || facingMode !== 'environment') throw audioOrCameraError
+
+        console.warn('Could not access microphone for the back-camera recording; trying without audio:', audioOrCameraError)
+        microphoneUnavailable = true
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: videoConstraints,
+          audio: false,
+        })
+      }
+
+      if (requestId !== cameraRequestIdRef.current) {
+        stream.getTracks().forEach(track => track.stop())
+        return
+      }
 
       streamRef.current = stream
+      setAudioUnavailable(microphoneUnavailable)
 
       if (videoRef.current) {
         videoRef.current.srcObject = stream
         await videoRef.current.play().catch(() => {})
+        if (requestId !== cameraRequestIdRef.current) return
         setCameraActive(true)
       }
     } catch (err) {
+      if (requestId !== cameraRequestIdRef.current) return
       console.error('Camera error:', err)
       setCameraError('Could not access camera. Please allow camera access and try again.')
       setCameraActive(false)
@@ -71,6 +100,7 @@ export function SelfieCapture({ variant = 'default', username, onCapture, onBack
   }, [facingMode, variant])
 
   const stopCamera = useCallback(() => {
+    cameraRequestIdRef.current++
     if (streamRef.current) {
       streamRef.current.getTracks().forEach(track => track.stop())
       streamRef.current = null
@@ -79,7 +109,14 @@ export function SelfieCapture({ variant = 'default', username, onCapture, onBack
   }, [])
 
   useEffect(() => {
-    startCamera()
+    const isPhoneUserAgent = /Android.*Mobile|iPhone|iPod|Windows Phone/i.test(navigator.userAgent)
+    const hasPhoneLikeTouchScreen = navigator.maxTouchPoints > 0
+      && Math.min(window.screen.width, window.screen.height) <= 768
+    setIsPhone(isPhoneUserAgent || hasPhoneLikeTouchScreen)
+  }, [])
+
+  useEffect(() => {
+    void startCamera()
     return () => stopCamera()
   }, [startCamera, stopCamera])
 
@@ -87,20 +124,29 @@ export function SelfieCapture({ variant = 'default', username, onCapture, onBack
     if (!streamRef.current || !videoRef.current) return
 
     chunksRef.current = []
-    setCountdown(RECORD_DURATION)
+    setCountdown(recordingDuration)
     setRecordingError(null)
 
-    const supportedTypes = [
-      'video/webm;codecs=vp9,opus',
-      'video/webm;codecs=vp8,opus',
-      'video/webm',
-      'video/mp4;codecs=avc1.42E01E,mp4a.40.2',
-      'video/mp4',
-    ]
+    const hasAudio = streamRef.current.getAudioTracks().length > 0
+    const supportedTypes = hasAudio
+      ? [
+          'video/webm;codecs=vp9,opus',
+          'video/webm;codecs=vp8,opus',
+          'video/webm',
+          'video/mp4;codecs=avc1.42E01E,mp4a.40.2',
+          'video/mp4',
+        ]
+      : [
+          'video/webm;codecs=vp9',
+          'video/webm;codecs=vp8',
+          'video/webm',
+          'video/mp4;codecs=avc1.42E01E',
+          'video/mp4',
+        ]
     const recorderOptions: MediaRecorderOptions = {}
     if (variant === 'peep') {
-      recorderOptions.videoBitsPerSecond = 250_000
-      recorderOptions.audioBitsPerSecond = 32_000
+      recorderOptions.videoBitsPerSecond = 200_000
+      if (hasAudio) recorderOptions.audioBitsPerSecond = 32_000
     }
 
     let recorder: MediaRecorder | null = null
@@ -119,7 +165,7 @@ export function SelfieCapture({ variant = 'default', username, onCapture, onBack
         recorder = new MediaRecorder(streamRef.current, recorderOptions)
       } catch (error) {
         console.error('Could not create a media recorder:', recorderError ?? error)
-        setRecordingError('This browser cannot record video with audio. Try another browser or device.')
+        setRecordingError('This browser cannot record video. Try another browser or device.')
         return
       }
     }
@@ -149,7 +195,7 @@ export function SelfieCapture({ variant = 'default', username, onCapture, onBack
     setIsRecording(true)
 
     // Countdown timer
-    let remaining = RECORD_DURATION
+    let remaining = recordingDuration
     timerRef.current = setInterval(() => {
       remaining--
       setCountdown(remaining)
@@ -184,15 +230,10 @@ export function SelfieCapture({ variant = 'default', username, onCapture, onBack
   }
 
   function toggleCamera() {
-    setFacingMode(prev => prev === 'user' ? 'environment' : 'user')
-  }
-
-  // Effect to restart camera when facing mode changes
-  useEffect(() => {
-    if (!capturedVideoUrl) {
-      startCamera()
+    if (variant === 'peep' && isPhone && !isRecording && !capturedVideoUrl) {
+      setFacingMode(prev => prev === 'user' ? 'environment' : 'user')
     }
-  }, [facingMode, capturedVideoUrl, startCamera])
+  }
 
   // Cleanup timer on unmount
   useEffect(() => {
@@ -245,9 +286,9 @@ export function SelfieCapture({ variant = 'default', username, onCapture, onBack
           </p>
           {variant === 'peep' && (
             <div className="mx-auto flex max-w-sm items-center justify-center gap-2 text-xs text-zinc-500">
-              <span className="inline-flex items-center gap-1"><Clock3 className="h-3.5 w-3.5 text-red-400" />3 seconds</span>
+              <span className="inline-flex items-center gap-1"><Clock3 className="h-3.5 w-3.5 text-red-400" />{recordingDuration} seconds</span>
               <span aria-hidden="true">·</span>
-              <span className="inline-flex items-center gap-1"><Video className="h-3.5 w-3.5 text-red-400" />Loops on replay</span>
+              <span className="inline-flex items-center gap-1"><Video className="h-3.5 w-3.5 text-red-400" />{facingMode === 'environment' ? 'Audio if permitted' : 'Muted by default'}</span>
               <span aria-hidden="true">·</span>
               <span className="inline-flex items-center gap-1"><Clock3 className="h-3.5 w-3.5 text-red-400" />3 hours</span>
             </div>
@@ -378,27 +419,37 @@ export function SelfieCapture({ variant = 'default', username, onCapture, onBack
                 </div>
               )}
             </div>
-            {variant === 'peep' && cameraActive && !capturedVideoUrl && !isRecording && (
+            {variant === 'peep' && !capturedVideoUrl && !isRecording && (
               <div className="flex items-center justify-center gap-5">
-                <Button
-                  size="icon"
-                  variant="secondary"
-                  aria-label="Switch camera"
-                  className="h-11 w-11 rounded-full bg-white/10 hover:bg-white/20"
-                  onClick={toggleCamera}
-                >
-                  <RotateCcw className="h-5 w-5 text-white" />
-                </Button>
+                {isPhone ? (
+                  <Button
+                    size="icon"
+                    variant="secondary"
+                    aria-label={facingMode === 'user' ? 'Switch to back camera' : 'Switch to front camera'}
+                    className="h-11 w-11 rounded-full bg-white/10 hover:bg-white/20"
+                    onClick={toggleCamera}
+                  >
+                    <RotateCcw className="h-5 w-5 text-white" />
+                  </Button>
+                ) : (
+                  <div className="h-11 w-11" aria-hidden="true" />
+                )}
                 <Button
                   size="icon"
                   aria-label="Start recording"
                   className="h-14 w-14 rounded-full bg-red-500 shadow-lg shadow-red-950/50 ring-4 ring-red-500/15 hover:bg-red-600"
                   onClick={startRecording}
+                  disabled={!cameraActive}
                 >
                   <Video className="h-6 w-6 text-white" />
                 </Button>
                 <div className="h-11 w-11" aria-hidden="true" />
               </div>
+            )}
+            {variant === 'peep' && audioUnavailable && (
+              <p className="max-w-sm text-center text-sm text-amber-300" role="status">
+                Microphone access is unavailable. The back-camera video will be recorded without audio.
+              </p>
             )}
             {variant === 'peep' && recordingError && (
               <p className="max-w-sm text-center text-sm text-red-300" role="alert">{recordingError}</p>
