@@ -12,6 +12,7 @@ export interface Event {
   ends_at: string | null
   scheduled_start_at: string | null
   host_selfie_url: string | null
+  hidden_from_public?: boolean
   created_at: string
 }
 

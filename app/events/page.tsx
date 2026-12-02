@@ -8,6 +8,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Spinner } from '@/components/ui/spinner'
+import { QRCodeSVG } from 'qrcode.react'
 
 type LiveEvent = {
   id: string
@@ -18,6 +19,7 @@ type LiveEvent = {
   duration_hours: number | null
   starts_at: string | null
   ends_at: string | null
+  hidden_from_public: boolean
   created_at: string
 }
 
@@ -40,6 +42,11 @@ export default function EventsPage() {
   const [currentTime, setCurrentTime] = useState(Date.now())
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [origin, setOrigin] = useState('')
+
+  useEffect(() => {
+    setOrigin(window.location.origin)
+  }, [])
 
   useEffect(() => {
     let cancelled = false
@@ -49,8 +56,9 @@ export default function EventsPage() {
         const supabase = createClient()
         const { data, error: queryError } = await supabase
           .from('events')
-          .select('id, event_code, show_name, location, locations, duration_hours, starts_at, ends_at, created_at')
+          .select('id, event_code, show_name, location, locations, duration_hours, starts_at, ends_at, hidden_from_public, created_at')
           .eq('status', 'live')
+          .eq('hidden_from_public', false)
           .order('created_at', { ascending: false })
 
         if (queryError) throw queryError
@@ -137,6 +145,23 @@ export default function EventsPage() {
                           <span>{location}</span>
                         </p>
                       ))}
+                    </div>
+                    <div className="flex items-center gap-4 rounded-lg border border-border/50 bg-muted/30 p-3">
+                      <div className="shrink-0 rounded-md bg-white p-2">
+                        {origin ? (
+                          <QRCodeSVG
+                            value={`${origin}/join?code=${encodeURIComponent(event.event_code)}`}
+                            size={128}
+                            level="M"
+                            title={`Join ${event.show_name}`}
+                          />
+                        ) : (
+                          <div className="flex h-32 w-32 items-center justify-center">
+                            <Spinner className="h-6 w-6" />
+                          </div>
+                        )}
+                      </div>
+                      <p className="text-sm font-medium text-foreground">Scan to join this event</p>
                     </div>
                     <Button
                       className="w-full"

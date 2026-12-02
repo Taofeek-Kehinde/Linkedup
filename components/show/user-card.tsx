@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
-import { MessageCircle, User } from 'lucide-react'
+import { MapPin, MessageCircle, User } from 'lucide-react'
 import type { EventUser } from '@/lib/types'
 
 interface SelfieImageProps {
@@ -231,6 +231,12 @@ return (
                </div>
              </div>
              <p className="text-sm font-mono text-primary">{user.vibe_key}</p>
+             {user.location && (
+               <p className="flex items-center gap-1 text-xs text-muted-foreground">
+                 <MapPin className="h-3 w-3" />
+                 {user.location}
+               </p>
+             )}
              <p className="text-xs text-muted-foreground">
                {user.is_active && !user.last_seen
                  ? 'Online'

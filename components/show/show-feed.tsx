@@ -39,7 +39,6 @@ export function ShowFeed({ event, currentUser }: ShowFeedProps) {
   const [userCount, setUserCount] = useState(0)
 
   const [showLocations, setShowLocations] = useState(false)
-  const [selectedLocation, setSelectedLocation] = useState<string | null>(null)
 
   const [showVip, setShowVip] = useState(false)
   const [vipUsers, setVipUsers] = useState<EventUser[]>([])
@@ -152,10 +151,6 @@ const [chats, setChats] = useState<Chat[]>([])
       .eq('event_id', event.id)
       .eq('is_vip', true)
 
-    if (currentUser.location) {
-      vipQuery.eq('location', currentUser.location)
-    }
-
     const { data } = await vipQuery
 
     const { data: blockedRelations } = await supabase
@@ -171,7 +166,7 @@ const [chats, setChats] = useState<Chat[]>([])
     })
 
     setVipUsers((data || []).filter((vip) => !hiddenIds.has(vip.id)))
-  }, [event.id, currentUser.id, currentUser.location])
+  }, [event.id, currentUser.id])
 
   useEffect(() => {
     async function loadHost() {
@@ -250,6 +245,22 @@ const [chats, setChats] = useState<Chat[]>([])
     loadChats()
     loadVipUsers()
   }, [loadUsers, loadChats, loadVipUsers])
+
+  useEffect(() => {
+    const supabase = createClient()
+    const channel = supabase
+      .channel(`event-users-${event.id}`)
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'event_users', filter: `event_id=eq.${event.id}` },
+        () => loadUsers()
+      )
+      .subscribe()
+
+    return () => {
+      supabase.removeChannel(channel)
+    }
+  }, [event.id, loadUsers])
 
   useEffect(() => {
     if (users.length > 0 && currentIndex >= users.length) {
@@ -447,7 +458,9 @@ const [chats, setChats] = useState<Chat[]>([])
           {event.location && (
             <p className="mt-1 flex max-w-full items-center gap-1 text-center text-xs text-muted-foreground">
               <MapPin className="h-3.5 w-3.5 shrink-0" />
-              <span className="truncate">{event.location}</span>
+              <span className="truncate">
+                {event.locations && event.locations.length > 1 ? event.locations.join(' · ') : event.location}
+              </span>
             </p>
           )}
           <div className="flex items-center justify-center mt-2 relative">
@@ -466,7 +479,7 @@ const [chats, setChats] = useState<Chat[]>([])
                   onClick={() => setShowLocations(true)}
                 >
                   <Eye className="h-4 w-4 mr-2" />
-                  Peep
+                  People
                 </Button>
               )}
             </div>
@@ -536,6 +549,12 @@ const [chats, setChats] = useState<Chat[]>([])
                           {vip.is_vip && <img src="/tick.png" alt="VIP" className="w-4 h-4" />}
                         </div>
                         <div className="text-xs text-muted-foreground">{vip.vibe_key}</div>
+                        {vip.location && (
+                          <div className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
+                            <MapPin className="h-3 w-3" />
+                            {vip.location}
+                          </div>
+                        )}
                       </div>
                     </div>
 
@@ -553,13 +572,12 @@ const [chats, setChats] = useState<Chat[]>([])
           <div className="p-4 border-b border-border/50 bg-background/80 backdrop-blur sticky top-0 z-10 flex items-center justify-between">
             <div className="flex items-center gap-2">
               <Eye className="h-4 w-4 text-primary" />
-              <h2 className="font-bold">Locations</h2>
+              <h2 className="font-bold">People across locations</h2>
             </div>
             <Button
               variant="ghost"
               onClick={() => {
                 setShowLocations(false)
-                setSelectedLocation(null)
               }}
             >
               Close
@@ -567,50 +585,37 @@ const [chats, setChats] = useState<Chat[]>([])
           </div>
 
           <div className="p-4 space-y-3 overflow-y-auto">
-            {(event.locations || []).map((loc) => {
-              const active = selectedLocation === loc
-              return (
-                <Button
-                  key={loc}
-                  variant={active ? 'secondary' : 'ghost'}
-                  className="w-full justify-start"
-                  onClick={() => setSelectedLocation(loc)}
+            {users.length === 0 ? (
+              <p className="text-sm text-muted-foreground">No other attendees yet.</p>
+            ) : (
+              users.map((u) => (
+                <div
+                  key={u.id}
+                  className="flex items-center justify-between gap-3 bg-card/50 border border-border/50 rounded-xl p-3"
                 >
-                  {loc}
-                </Button>
-              )
-            })}
-
-            {selectedLocation && (
-              <div className="mt-4 space-y-3">
-                <p className="text-sm text-muted-foreground">Users at {selectedLocation}</p>
-                <div className="space-y-2">
-                  {users
-                    .filter((u) => (u as any).location === selectedLocation)
-                    .map((u) => (
-                      <div
-                        key={u.id}
-                        className="flex items-center justify-between gap-3 bg-card/50 border border-border/50 rounded-xl p-3"
-                      >
-                        <div className="flex items-center gap-3">
-                          <SelfieImage
-                            src={u.selfie_url}
-                            alt={u.username}
-                            className="w-10 h-10 rounded-full object-cover"
-                            fallbackClassName="w-10 h-10 rounded-full bg-muted/50 flex items-center justify-center"
-                          />
-                          <div>
-                            <div className="font-semibold">{u.username}</div>
-                            <div className="text-xs text-muted-foreground">{u.vibe_key}</div>
-                          </div>
+                  <div className="flex items-center gap-3">
+                    <SelfieImage
+                      src={u.selfie_url}
+                      alt={u.username}
+                      className="w-10 h-10 rounded-full object-cover"
+                      fallbackClassName="w-10 h-10 rounded-full bg-muted/50 flex items-center justify-center"
+                    />
+                    <div>
+                      <div className="font-semibold">{u.username}</div>
+                      <div className="text-xs text-muted-foreground">{u.vibe_key}</div>
+                      {u.location && (
+                        <div className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
+                          <MapPin className="h-3 w-3" />
+                          {u.location}
                         </div>
-                        <Button variant="secondary" onClick={() => handleStartChat(u)}>
-                          Peep
-                        </Button>
-                      </div>
-                    ))}
+                      )}
+                    </div>
+                  </div>
+                  <Button variant="secondary" onClick={() => handleStartChat(u)}>
+                    Peep
+                  </Button>
                 </div>
-              </div>
+              ))
             )}
           </div>
         </div>

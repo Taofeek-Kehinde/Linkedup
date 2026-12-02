@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Spinner } from '@/components/ui/spinner'
 import { ArrowLeft, Sparkles, MapPin, Check, Plus, Trash2, Clock } from 'lucide-react'
 import Link from 'next/link'
@@ -22,6 +23,7 @@ export default function CreateEventPage() {
 
   const [showName, setShowName] = useState('')
   const [locations, setLocations] = useState<string[]>([''])
+  const [durationHours, setDurationHours] = useState(15)
 
   useEffect(() => {
     async function checkAuth() {
@@ -54,7 +56,7 @@ export default function CreateEventPage() {
     const eventCode = generateEventCode(eventLocations[0])
     const now = new Date()
     const startedAt = now.toISOString()
-    const endsAt = new Date(now.getTime() + 15 * 60 * 60 * 1000).toISOString()
+    const endsAt = new Date(now.getTime() + durationHours * 60 * 60 * 1000).toISOString()
 
     const { data, error: dbError } = await supabase
       .from('events')
@@ -63,7 +65,7 @@ export default function CreateEventPage() {
         show_name: showName.trim(),
         location: eventLocations[0],
         locations: eventLocations,
-        duration_hours: 15,
+        duration_hours: durationHours,
         scheduled_start_at: null,
         status: 'live',
         starts_at: startedAt,
@@ -182,17 +184,22 @@ export default function CreateEventPage() {
                 </p>
               </div>
 
-              {/* Duration - Fixed at 15 hours */}
               <div className="space-y-2">
-                <Label className="flex items-center gap-2">
+                <Label htmlFor="duration" className="flex items-center gap-2">
                   <Clock className="h-4 w-4 text-muted-foreground" />
                   Duration
                 </Label>
-                <div className="flex items-center gap-2 p-2 border rounded-md bg-muted/50">
-                  <span className="text-sm font-medium">15 hours (fixed)</span>
-                </div>
+                <Select value={durationHours.toString()} onValueChange={(value) => setDurationHours(Number(value))}>
+                  <SelectTrigger id="duration" className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="5">5 hours</SelectItem>
+                    <SelectItem value="15">15 hours</SelectItem>
+                  </SelectContent>
+                </Select>
                 <p className="text-xs text-muted-foreground">
-                  Events start immediately and last exactly 15 hours.
+                  Events start immediately and last exactly {durationHours} hours.
                 </p>
               </div>
 

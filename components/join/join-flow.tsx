@@ -563,7 +563,7 @@ export function JoinFlow() {
                 Select Your Location
               </CardTitle>
               <CardDescription>
-                Choose where you are at this event. You will only see people at the same location.
+                Choose your location. Everyone at this event can see each other, and your location will be shown.
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">

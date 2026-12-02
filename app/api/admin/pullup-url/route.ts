@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { getStageSchedule, STAGE_WINDOW_MS } from '@/lib/utils/stage-schedule'
+import { isAdminPagePasswordValid } from '@/lib/utils/admin-page-auth'
 
 export const dynamic = 'force-dynamic'
 
@@ -21,11 +22,6 @@ function isValidRedirectUrl(value: unknown): value is string {
   } catch {
     return false
   }
-}
-
-function verifyAdminPassword(password: unknown): boolean {
-  const expectedPassword = process.env.ADMIN_PAGE_PASSWORD
-  return Boolean(expectedPassword && typeof password === 'string' && password === expectedPassword)
 }
 
 function parseInstantLink(value: string | undefined): InstantLink | null {
@@ -124,7 +120,7 @@ export async function POST(request: NextRequest) {
     if (!process.env.ADMIN_PAGE_PASSWORD) {
       return NextResponse.json({ error: 'Admin page password is not configured on the server.' }, { status: 503 })
     }
-    if (!verifyAdminPassword(password)) {
+    if (!isAdminPagePasswordValid(password)) {
       return NextResponse.json({ error: 'Incorrect admin password.' }, { status: 401 })
     }
     if (action === 'verify') {

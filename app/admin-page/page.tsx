@@ -5,7 +5,18 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Card, CardContent } from '@/components/ui/card'
-import { Lock, Save, ExternalLink, Trash2, Zap } from 'lucide-react'
+import { Eye, EyeOff, ExternalLink, Lock, MapPin, RefreshCw, Save, Trash2, Zap } from 'lucide-react'
+
+type ManagedEvent = {
+  id: string
+  event_code: string
+  show_name: string
+  location: string | null
+  locations: string[] | null
+  status: string | null
+  hidden_from_public: boolean
+  created_at: string
+}
 
 export default function AdminPage() {
   const [isUnlocked, setIsUnlocked] = useState(false)
@@ -19,6 +30,36 @@ export default function AdminPage() {
   const [isActivating, setIsActivating] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
+  const [managedEvents, setManagedEvents] = useState<ManagedEvent[]>([])
+  const [isLoadingEvents, setIsLoadingEvents] = useState(false)
+  const [isUpdatingEventId, setIsUpdatingEventId] = useState<string | null>(null)
+  const [eventError, setEventError] = useState<string | null>(null)
+  const [eventNotice, setEventNotice] = useState<string | null>(null)
+
+  async function loadManagedEvents(adminPassword: string) {
+    setIsLoadingEvents(true)
+    setEventError(null)
+    try {
+      const response = await fetch('/api/admin/events/manage', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'list', password: adminPassword }),
+      })
+      const result = await response.json() as {
+        events?: ManagedEvent[]
+        error?: string
+        details?: string
+      }
+      if (!response.ok || !result.events) {
+        throw new Error(result.details || result.error || 'Could not load events.')
+      }
+      setManagedEvents(result.events)
+    } catch (loadError) {
+      setEventError(loadError instanceof Error ? loadError.message : 'Could not load events.')
+    } finally {
+      setIsLoadingEvents(false)
+    }
+  }
 
   async function handleUnlock() {
     setError(null)
@@ -35,9 +76,56 @@ export default function AdminPage() {
       setInstantUrl(result.instantUrl || '')
       setIsUnlocked(true)
       setPasswordError(false)
+      await loadManagedEvents(password)
     } catch (unlockError) {
       setPasswordError(true)
       setError(unlockError instanceof Error ? unlockError.message : 'Could not verify admin password.')
+    }
+  }
+
+  async function handleToggleEventVisibility(event: ManagedEvent) {
+    const hidden = !event.hidden_from_public
+    const actionMessage = hidden
+      ? `Hide "${event.show_name}" from the public Live Events page? The event will not be deleted or ended, and current attendees can continue.`
+      : `Show "${event.show_name}" on the public Live Events page again?`
+    if (!window.confirm(actionMessage)) return
+
+    setIsUpdatingEventId(event.id)
+    setEventError(null)
+    setEventNotice(null)
+    try {
+      const response = await fetch('/api/admin/events/manage', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'set-visibility',
+          password,
+          eventId: event.id,
+          hidden,
+        }),
+      })
+      const result = await response.json() as {
+        event?: { id: string; hidden_from_public: boolean }
+        error?: string
+        details?: string
+      }
+      if (!response.ok || !result.event) {
+        throw new Error(result.details || result.error || 'Could not update event visibility.')
+      }
+
+      const hiddenFromPublic = result.event.hidden_from_public
+      setManagedEvents((current) => current.map((item) => (
+        item.id === event.id
+          ? { ...item, hidden_from_public: hiddenFromPublic }
+          : item
+      )))
+      setEventNotice(hidden
+        ? `"${event.show_name}" is hidden from the public Live Events page.`
+        : `"${event.show_name}" is visible on the public Live Events page again.`)
+    } catch (updateError) {
+      setEventError(updateError instanceof Error ? updateError.message : 'Could not update event visibility.')
+    } finally {
+      setIsUpdatingEventId(null)
     }
   }
 
@@ -160,7 +248,96 @@ export default function AdminPage() {
   // URL settings form
   return (
     <main className="min-h-dvh p-4 pb-24 bg-black">
-      <div className="max-w-md mx-auto space-y-6">
+      <div className={`${isUnlocked ? 'max-w-3xl' : 'max-w-md'} mx-auto space-y-6`}>
+        <Card className="bg-zinc-900 border-zinc-800">
+          <CardContent className="p-6 space-y-5">
+            <div className="flex items-start justify-between gap-4">
+              <div className="space-y-1">
+                <h2 className="text-lg font-semibold text-white">Manage event visibility</h2>
+                <p className="text-sm text-zinc-400">
+                  Hide an event and its QR code from the public Live Events page without ending the event or removing current attendees.
+                </p>
+              </div>
+              <Button
+                type="button"
+                variant="outline"
+                size="icon"
+                className="shrink-0 border-zinc-700 text-zinc-200"
+                onClick={() => loadManagedEvents(password)}
+                disabled={isLoadingEvents || Boolean(isUpdatingEventId)}
+                aria-label="Refresh events"
+              >
+                <RefreshCw className={`h-4 w-4 ${isLoadingEvents ? 'animate-spin' : ''}`} />
+              </Button>
+            </div>
+
+            {eventError && (
+              <p className="rounded-md bg-red-400/10 p-3 text-sm text-red-300" role="alert">{eventError}</p>
+            )}
+            {eventNotice && (
+              <p className="rounded-md bg-emerald-400/10 p-3 text-sm text-emerald-300" role="status">{eventNotice}</p>
+            )}
+
+            {isLoadingEvents ? (
+              <p className="text-sm text-zinc-400">Loading events...</p>
+            ) : managedEvents.length === 0 ? (
+              <p className="text-sm text-zinc-400">No events found.</p>
+            ) : (
+              <div className="space-y-3">
+                {managedEvents.map((event) => {
+                  const eventLocations = event.locations?.length
+                    ? event.locations
+                    : [event.location || 'Location coming soon']
+
+                  return (
+                    <div
+                      key={event.id}
+                      className="flex flex-col gap-4 rounded-xl border border-zinc-800 bg-zinc-950/60 p-4 sm:flex-row sm:items-center sm:justify-between"
+                    >
+                      <div className="min-w-0 space-y-1">
+                        <p className="font-semibold text-white">{event.show_name}</p>
+                        <p className="font-mono text-xs text-zinc-500">{event.event_code}</p>
+                        {eventLocations.map((location, index) => (
+                          <p key={`${location}-${index}`} className="flex items-start gap-1.5 text-sm text-zinc-400">
+                            <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                            <span>{location}</span>
+                          </p>
+                        ))}
+                        <div className="flex flex-wrap gap-2 pt-1 text-xs">
+                          <span className="rounded-full bg-zinc-800 px-2 py-1 text-zinc-300">
+                            {(event.status || 'unknown').toUpperCase()}
+                          </span>
+                          {event.hidden_from_public && (
+                            <span className="rounded-full bg-amber-400/10 px-2 py-1 text-amber-300">
+                              HIDDEN FROM PUBLIC
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                      <Button
+                        type="button"
+                        variant={event.hidden_from_public ? 'secondary' : 'outline'}
+                        className="shrink-0"
+                        onClick={() => handleToggleEventVisibility(event)}
+                        disabled={Boolean(isUpdatingEventId)}
+                      >
+                        {isUpdatingEventId === event.id ? (
+                          <span className="mr-2 h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
+                        ) : event.hidden_from_public ? (
+                          <Eye className="mr-2 h-4 w-4" />
+                        ) : (
+                          <EyeOff className="mr-2 h-4 w-4" />
+                        )}
+                        {event.hidden_from_public ? 'Restore public listing' : 'Hide from public listing'}
+                      </Button>
+                    </div>
+                  )
+                })}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
         <Card className="bg-zinc-900 border-zinc-800">
           <CardContent className="p-6 space-y-5">
             <div className="space-y-2">
