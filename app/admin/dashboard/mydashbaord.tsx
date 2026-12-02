@@ -20,6 +20,22 @@ type ActiveEvent = {
   show_name: string | null;
 };
 
+type StageAccess = {
+  url: string;
+  activeUntil: string | null;
+  nextActivationAt: string;
+  nextTransitionAt: string;
+  source: "instant" | "scheduled" | null;
+};
+
+const emptyStageAccess: StageAccess = {
+  url: "",
+  activeUntil: null,
+  nextActivationAt: "",
+  nextTransitionAt: "",
+  source: null,
+};
+
 const stageImages = [
   "/smiles/one.jpg",
   "/smiles/two.jpg",
@@ -40,8 +56,9 @@ export default function MyDashboard() {
   const [isInviteOpen, setIsInviteOpen] = useState<boolean>(false);
   const [joinLink, setJoinLink] = useState<string>("");
   const [copyLabel, setCopyLabel] = useState<string>("Copy link");
-  const [pullupUrl, setPullupUrl] = useState<string>("");
-  const [stageCountdown, setStageCountdown] = useState(47 * 60 * 60 + 12 * 60 + 33);
+  const [stageAccess, setStageAccess] = useState<StageAccess>(emptyStageAccess);
+  const [stageLoadError, setStageLoadError] = useState<string | null>(null);
+  const [currentTime, setCurrentTime] = useState(() => Date.now());
   const [isEventSheetOpen, setIsEventSheetOpen] = useState(false);
   const [isPeepSheetOpen, setIsPeepSheetOpen] = useState(false);
   const [isCreatingPeepRequest, setIsCreatingPeepRequest] = useState(false);
@@ -50,35 +67,63 @@ export default function MyDashboard() {
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
-    const intervalId = window.setInterval(() => {
-      setStageCountdown((seconds) => (seconds > 0 ? seconds - 1 : 47 * 60 * 60 + 12 * 60 + 33));
-    }, 1000);
+    const intervalId = window.setInterval(() => setCurrentTime(Date.now()), 1000);
     return () => window.clearInterval(intervalId);
   }, []);
 
+  const activeUntil = stageAccess.activeUntil ? Date.parse(stageAccess.activeUntil) : 0;
+  const isStageActive = Boolean(stageAccess.url && activeUntil > currentTime);
+  const countdownTarget = isStageActive
+    ? activeUntil
+    : Date.parse(stageAccess.nextActivationAt);
+  const stageCountdown = Math.max(0, Math.ceil((countdownTarget - currentTime) / 1000)) || 0;
   const countdownText = `${String(Math.floor(stageCountdown / 3600)).padStart(2, "0")}:${String(
     Math.floor((stageCountdown % 3600) / 60)
   ).padStart(2, "0")}:${String(stageCountdown % 60).padStart(2, "0")}`;
+  const daysToGo = Math.floor(stageCountdown / (24 * 60 * 60));
+  const countdownCaption = daysToGo === 0 ? "TODAY AT 7 PM" : `${daysToGo} DAYS TO GO`;
 
   useEffect(() => {
     let ignore = false;
-    const loadPullupUrl = async () => {
+    let requestSequence = 0;
+    let transitionTimeout: number | undefined;
+    const loadStageAccess = async () => {
+      const sequence = ++requestSequence;
       try {
         const response = await fetch("/api/admin/pullup-url", { cache: "no-store" });
-        if (!response.ok) throw new Error("Could not load redirect URL");
-        const result: { url?: string } = await response.json();
-        if (!ignore) setPullupUrl(result.url || "");
-      } catch {
-        if (!ignore) setPullupUrl("");
+        const result: StageAccess & { error?: string } = await response.json();
+        if (!response.ok) throw new Error(result.error || "Could not load stage link status.");
+        if (!ignore && sequence === requestSequence) {
+          setStageAccess(result);
+          setStageLoadError(null);
+          if (transitionTimeout !== undefined) window.clearTimeout(transitionTimeout);
+          const transitionAt = Date.parse(result.nextTransitionAt);
+          if (Number.isFinite(transitionAt)) {
+            transitionTimeout = window.setTimeout(
+              loadStageAccess,
+              Math.max(100, transitionAt - Date.now() + 100),
+            );
+          }
+        }
+      } catch (loadError) {
+        if (!ignore && sequence === requestSequence) {
+          setStageAccess(emptyStageAccess);
+          setStageLoadError(
+            loadError instanceof Error ? loadError.message : "Could not load stage link status.",
+          );
+        }
       }
     };
 
-    void loadPullupUrl();
-    window.addEventListener("focus", loadPullupUrl);
+    void loadStageAccess();
+    const pollInterval = window.setInterval(loadStageAccess, 5_000);
+    window.addEventListener("focus", loadStageAccess);
 
     return () => {
       ignore = true;
-      window.removeEventListener("focus", loadPullupUrl);
+      window.clearInterval(pollInterval);
+      if (transitionTimeout !== undefined) window.clearTimeout(transitionTimeout);
+      window.removeEventListener("focus", loadStageAccess);
     };
   }, []);
 
@@ -152,8 +197,8 @@ export default function MyDashboard() {
   }, []);
 
   const handleClockClick = useCallback(() => {
-    if (pullupUrl) window.location.assign(pullupUrl);
-  }, [pullupUrl]);
+    if (isStageActive) window.location.assign(stageAccess.url);
+  }, [isStageActive, stageAccess.url]);
 
   const closeInvite = useCallback(() => {
     setIsInviteOpen(false);
@@ -208,11 +253,11 @@ export default function MyDashboard() {
         </header>
 
         <button
-          className={styles.stageButton}
+          className={isStageActive ? `${styles.stageButton} ${styles.stageButtonActive}` : styles.stageButton}
           onClick={handleClockClick}
           type="button"
-          disabled={!pullupUrl}
-          aria-label={pullupUrl ? "Open stage link" : "Stage countdown"}
+          disabled={!isStageActive}
+          aria-label={isStageActive ? "Open live stage link" : "Countdown to Saturday at 7 PM"}
         >
           <span className={styles.ringArc} aria-hidden="true" />
           <span className={styles.stagePhoto} aria-hidden="true">
@@ -222,8 +267,9 @@ export default function MyDashboard() {
           </span>
           <span className={styles.stageContent}>
             <strong>STAGE</strong>
-            <b>2 DAYS TO GO</b>
+            <b>{isStageActive ? "LINK LIVE" : countdownCaption}</b>
             <span>{countdownText}</span>
+            {stageLoadError ? <small role="alert">{stageLoadError}</small> : null}
           </span>
         </button>
 
