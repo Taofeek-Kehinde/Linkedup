@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, useCallback } from "react";
-import { CalendarDays, CalendarPlus, Camera, Link2, Users, Video } from "lucide-react";
+import { CalendarDays, CalendarPlus, Camera, Link2, Pointer, Users, Video } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import {
@@ -73,9 +73,21 @@ export default function MyDashboard() {
 
   const activeUntil = stageAccess.activeUntil ? Date.parse(stageAccess.activeUntil) : 0;
   const isStageActive = Boolean(stageAccess.url && activeUntil > currentTime);
+  const nextActivationAt = Date.parse(stageAccess.nextActivationAt);
+  const isStageStartingSoon = Boolean(
+    !isStageActive &&
+      Number.isFinite(nextActivationAt) &&
+      nextActivationAt > currentTime &&
+      nextActivationAt - currentTime <= 60 * 60 * 1000,
+  );
+  const stageButtonClassName = isStageActive
+    ? `${styles.stageButton} ${styles.stageButtonActive}`
+    : isStageStartingSoon
+      ? `${styles.stageButton} ${styles.stageButtonSoon}`
+      : styles.stageButton;
   const countdownTarget = isStageActive
     ? activeUntil
-    : Date.parse(stageAccess.nextActivationAt);
+    : nextActivationAt;
   const stageCountdown = Math.max(0, Math.ceil((countdownTarget - currentTime) / 1000)) || 0;
   const countdownText = `${String(Math.floor(stageCountdown / 3600)).padStart(2, "0")}:${String(
     Math.floor((stageCountdown % 3600) / 60)
@@ -252,26 +264,29 @@ export default function MyDashboard() {
           <p>START TALKING</p>
         </header>
 
-        <button
-          className={isStageActive ? `${styles.stageButton} ${styles.stageButtonActive}` : styles.stageButton}
-          onClick={handleClockClick}
-          type="button"
-          disabled={!isStageActive}
-          aria-label={isStageActive ? "Open live stage link" : "Countdown to Saturday at 7 PM"}
-        >
-          <span className={styles.ringArc} aria-hidden="true" />
-          <span className={styles.stagePhoto} aria-hidden="true">
-            {stageImages.map((image, index) => (
-              <img key={image} src={image} alt="" style={{ animationDelay: `${index * 3}s` }} />
-            ))}
-          </span>
-          <span className={styles.stageContent}>
-            <strong>STAGE</strong>
-            <b>{isStageActive ? "LINK LIVE" : countdownCaption}</b>
-            <span>{countdownText}</span>
-            {stageLoadError ? <small role="alert">{stageLoadError}</small> : null}
-          </span>
-        </button>
+        <div className={styles.stageButtonWrap}>
+          {isStageActive && <Pointer className={styles.liveHand} aria-hidden="true" />}
+          <button
+            className={stageButtonClassName}
+            onClick={handleClockClick}
+            type="button"
+            disabled={!isStageActive}
+            aria-label={isStageActive ? "Open live stage link" : "Countdown to Saturday at 7 PM"}
+          >
+            <span className={styles.ringArc} aria-hidden="true" />
+            <span className={styles.stagePhoto} aria-hidden="true">
+              {stageImages.map((image, index) => (
+                <img key={image} src={image} alt="" style={{ animationDelay: `${index * 3}s` }} />
+              ))}
+            </span>
+            <span className={styles.stageContent}>
+              <strong>STAGE</strong>
+              <b>{isStageActive ? "LINK LIVE" : countdownCaption}</b>
+              <span>{countdownText}</span>
+              {stageLoadError ? <small role="alert">{stageLoadError}</small> : null}
+            </span>
+          </button>
+        </div>
 
         <div className={styles.buttonRow}>
           <button
