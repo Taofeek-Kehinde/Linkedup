@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -15,7 +15,18 @@ type ManagedEvent = {
   locations: string[] | null
   status: string | null
   hidden_from_public: boolean
+  starts_at: string | null
+  ends_at: string | null
+  duration_hours: number | null
   created_at: string
+}
+
+function getEventExpiry(event: ManagedEvent): number {
+  if (event.ends_at) return new Date(event.ends_at).getTime()
+  const start = event.starts_at
+    ? new Date(event.starts_at).getTime()
+    : new Date(event.created_at).getTime()
+  return start + (event.duration_hours || 15) * 60 * 60 * 1000
 }
 
 export default function AdminPage() {
@@ -35,6 +46,12 @@ export default function AdminPage() {
   const [isUpdatingEventId, setIsUpdatingEventId] = useState<string | null>(null)
   const [eventError, setEventError] = useState<string | null>(null)
   const [eventNotice, setEventNotice] = useState<string | null>(null)
+  const [currentTime, setCurrentTime] = useState(Date.now())
+
+  useEffect(() => {
+    const interval = window.setInterval(() => setCurrentTime(Date.now()), 15_000)
+    return () => window.clearInterval(interval)
+  }, [])
 
   async function loadManagedEvents(adminPassword: string) {
     setIsLoadingEvents(true)
@@ -199,6 +216,8 @@ export default function AdminPage() {
     }
   }
 
+  const activeEvents = managedEvents.filter((event) => getEventExpiry(event) > currentTime)
+
   // Lock screen
   if (!isUnlocked) {
     return (
@@ -253,9 +272,9 @@ export default function AdminPage() {
           <CardContent className="p-6 space-y-5">
             <div className="flex items-start justify-between gap-4">
               <div className="space-y-1">
-                <h2 className="text-lg font-semibold text-white">Manage event visibility</h2>
+                <h2 className="text-lg font-semibold text-white">Manage active event visibility</h2>
                 <p className="text-sm text-zinc-400">
-                  Hide an event and its QR code from the public Live Events page without ending the event or removing current attendees.
+                  Hide an active event and its QR code from the public Live Events page without removing current attendees.
                 </p>
               </div>
               <Button
@@ -280,11 +299,11 @@ export default function AdminPage() {
 
             {isLoadingEvents ? (
               <p className="text-sm text-zinc-400">Loading events...</p>
-            ) : managedEvents.length === 0 ? (
-              <p className="text-sm text-zinc-400">No events found.</p>
+            ) : activeEvents.length === 0 ? (
+              <p className="text-sm text-zinc-400">No active events found.</p>
             ) : (
-              <div className="space-y-3">
-                {managedEvents.map((event) => {
+              <div className="max-h-[60vh] space-y-3 overflow-y-auto overscroll-contain pr-2">
+                {activeEvents.map((event) => {
                   const eventLocations = event.locations?.length
                     ? event.locations
                     : [event.location || 'Location coming soon']

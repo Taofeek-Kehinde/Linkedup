@@ -614,6 +614,7 @@ export function JoinFlow() {
   if (step === 'selfie') {
     return (
       <SelfieCapture
+        variant="join"
         username={username}
         onCapture={handleSelfieComplete}
         onBack={() => setStep(event?.locations && event.locations.length > 1 ? 'location' : 'identity')}

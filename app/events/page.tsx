@@ -8,7 +8,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Spinner } from '@/components/ui/spinner'
-import { QRCodeSVG } from 'qrcode.react'
+import { QrCodeReader } from '@/components/qr-code-reader'
 
 type LiveEvent = {
   id: string
@@ -42,11 +42,6 @@ export default function EventsPage() {
   const [currentTime, setCurrentTime] = useState(Date.now())
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  const [origin, setOrigin] = useState('')
-
-  useEffect(() => {
-    setOrigin(window.location.origin)
-  }, [])
 
   useEffect(() => {
     let cancelled = false
@@ -101,6 +96,8 @@ export default function EventsPage() {
           </div>
         </div>
 
+        <QrCodeReader />
+
         {isLoading ? (
           <div className="flex justify-center py-16"><Spinner className="h-8 w-8" /></div>
         ) : error ? (
@@ -145,23 +142,6 @@ export default function EventsPage() {
                           <span>{location}</span>
                         </p>
                       ))}
-                    </div>
-                    <div className="flex items-center gap-4 rounded-lg border border-border/50 bg-muted/30 p-3">
-                      <div className="shrink-0 rounded-md bg-white p-2">
-                        {origin ? (
-                          <QRCodeSVG
-                            value={`${origin}/join?code=${encodeURIComponent(event.event_code)}`}
-                            size={128}
-                            level="M"
-                            title={`Join ${event.show_name}`}
-                          />
-                        ) : (
-                          <div className="flex h-32 w-32 items-center justify-center">
-                            <Spinner className="h-6 w-6" />
-                          </div>
-                        )}
-                      </div>
-                      <p className="text-sm font-medium text-foreground">Scan to join this event</p>
                     </div>
                     <Button
                       className="w-full"

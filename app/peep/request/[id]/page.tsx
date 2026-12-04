@@ -109,7 +109,7 @@ export default function PeepRequestPage({ params, searchParams }: PeepRequestPag
     try {
       await navigator.share({
         title: 'Record a Peep for me',
-        text: 'Record a 3-second Peep for me using this link.',
+        text: 'Record a 3-second selfie or a 9-second back-camera Peep for me using this link.',
         url: getResponseLink(),
       })
     } catch (shareError) {
@@ -144,6 +144,7 @@ export default function PeepRequestPage({ params, searchParams }: PeepRequestPag
     return (
       <SelfieCapture
         variant="peep"
+        recordOnCameraChoice
         onCapture={publishResponse}
         onBack={() => setIsCapturing(false)}
         isLoading={isUploading}
@@ -163,7 +164,7 @@ export default function PeepRequestPage({ params, searchParams }: PeepRequestPag
           <p className="mt-1 text-sm text-zinc-400">
             {request?.status === 'completed'
               ? 'Your requested Peep is ready.'
-              : 'A 3-second video, recorded in the familiar Peep circle.'}
+              : 'Choose a 3-second selfie or a 9-second back-camera video.'}
           </p>
         </header>
 
@@ -192,7 +193,7 @@ export default function PeepRequestPage({ params, searchParams }: PeepRequestPag
               <div className="space-y-2">
                 <h2 className="text-xl font-semibold">Someone requested a Peep</h2>
                 <p className="text-sm leading-6 text-zinc-400">
-                  Record a quick 3-second video. It will be shared through this link and available for 3 hours.
+                  Record a 3-second selfie or a 9-second back-camera video. It will be shared through this link and available for 3 hours.
                 </p>
               </div>
               <Button
@@ -214,7 +215,7 @@ export default function PeepRequestPage({ params, searchParams }: PeepRequestPag
               <div className="space-y-2">
                 <h2 className="text-xl font-semibold">Your request link is ready</h2>
                 <p className="text-sm leading-6 text-zinc-400">
-                  Share it with someone. They can record one 3-second Peep, and it will appear here when it is ready.
+                  Share it with someone. They can record a 3-second selfie or 9-second back-camera Peep, and it will appear here when it is ready.
                 </p>
               </div>
               <div className="grid gap-3 sm:grid-cols-2">

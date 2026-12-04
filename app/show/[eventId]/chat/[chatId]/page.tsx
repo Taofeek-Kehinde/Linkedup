@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useState, useRef } from 'react'
-import { Clock, Mic, Video, X, Square, Send, ArrowLeft, User, Sticker, MoreVertical, Crown } from 'lucide-react'
+import { Clock, Mic, Video, X, Square, Send, ArrowLeft, User, Sticker, MoreVertical, Crown, LockKeyhole } from 'lucide-react'
 import type { Chat, EventUser, Message, UserSession, Event } from '@/lib/types'
 import {
   DropdownMenu,
@@ -15,6 +15,8 @@ import { getLocalSession, clearLocalSession } from '@/lib/utils/session'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Spinner } from '@/components/ui/spinner'
+import { CandyMatchGame } from '@/components/chat/candy-match-game'
+import { SelfieCapture } from '@/components/join/selfie-capture'
 import { useCallback } from 'react'
 import EmojiPicker from 'emoji-picker-react'
 import { Textarea } from '@/components/ui/textarea'
@@ -56,6 +58,12 @@ export default function ChatPage() {
   const [failedPartnerSelfie, setFailedPartnerSelfie] = useState(false)
   const [showReportDialog, setShowReportDialog] = useState(false)
   const [showBlockDialog, setShowBlockDialog] = useState(false)
+  const [showVideoOptions, setShowVideoOptions] = useState(false)
+  const [postCaptureType, setPostCaptureType] = useState<'dump' | 'shop' | null>(null)
+  const [globalCandyMatchCount, setGlobalCandyMatchCount] = useState(0)
+  const [isPublishingPost, setIsPublishingPost] = useState(false)
+  const [postError, setPostError] = useState<string | null>(null)
+  const [postNotice, setPostNotice] = useState<string | null>(null)
   const [reportReason, setReportReason] = useState('')
   const [isProcessingAction, setIsProcessingAction] = useState(false)
 
@@ -700,6 +708,43 @@ mediaRecorder.onstop = async () => {
     }
   }
 
+  async function publishSocialVideo(
+    blob: Blob | null,
+    recordingMode: 'selfie' | 'back',
+    durationSeconds: number,
+  ) {
+    if (!blob || !postCaptureType || !session) {
+      setPostError('Could not identify this video post. Please record it again.')
+      return
+    }
+
+    setIsPublishingPost(true)
+    setPostError(null)
+    setPostNotice(null)
+    try {
+      const formData = new FormData()
+      formData.append('file', blob, blob.type.includes('mp4') ? 'video.mp4' : 'video.webm')
+      formData.append('postType', postCaptureType)
+      formData.append('recordingMode', recordingMode)
+      formData.append('durationSeconds', String(durationSeconds))
+
+      const response = await fetch(`/api/events/${eventId}/posts`, {
+        method: 'POST',
+        headers: { 'x-event-session-token': session.sessionToken },
+        body: formData,
+      })
+      const result = await response.json() as { error?: string }
+      if (!response.ok) throw new Error(result.error || `Could not post to ${postCaptureType.toUpperCase()}.`)
+
+      setPostNotice(`Posted to ${postCaptureType.toUpperCase()}.`)
+      setPostCaptureType(null)
+    } catch (publishError) {
+      setPostError(publishError instanceof Error ? publishError.message : 'Could not publish your video.')
+    } finally {
+      setIsPublishingPost(false)
+    }
+  }
+
   // Start audio recording
   async function startAudioRecording() {
     try {
@@ -816,6 +861,23 @@ mediaRecorder.onstop = async () => {
     )
   }
 
+  if (postCaptureType) {
+    return (
+      <SelfieCapture
+        variant="peep"
+        purpose={postCaptureType}
+        recordOnCameraChoice
+        onCapture={publishSocialVideo}
+        onBack={() => {
+          setPostCaptureType(null)
+          setPostError(null)
+        }}
+        isLoading={isPublishingPost}
+        error={postError}
+      />
+    )
+  }
+
   return (
     <main className="min-h-dvh flex flex-col bg-background">
       {/* Broadcast popup */}
@@ -865,6 +927,61 @@ mediaRecorder.onstop = async () => {
           </div>
         </div>
       )}
+
+      <Dialog open={showVideoOptions} onOpenChange={setShowVideoOptions}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Record a video</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-2">
+            <Button
+              className="w-full justify-start"
+              onClick={() => {
+                setShowVideoOptions(false)
+                void startVideoRecording()
+              }}
+            >
+              <Video className="mr-2 h-4 w-4" />
+              Send a 3-second chat video
+            </Button>
+            <Button
+              variant="outline"
+              className="w-full justify-start"
+              disabled={globalCandyMatchCount < 6}
+              onClick={() => {
+                setShowVideoOptions(false)
+                setPostError(null)
+                setPostCaptureType('dump')
+              }}
+            >
+              {globalCandyMatchCount < 6
+                ? <LockKeyhole className="mr-2 h-4 w-4" />
+                : <Video className="mr-2 h-4 w-4" />}
+              DUMP video · 3s selfie or 9s back camera
+            </Button>
+            <Button
+              variant="outline"
+              className="w-full justify-start"
+              disabled={globalCandyMatchCount < 6}
+              onClick={() => {
+                setShowVideoOptions(false)
+                setPostError(null)
+                setPostCaptureType('shop')
+              }}
+            >
+              {globalCandyMatchCount < 6
+                ? <LockKeyhole className="mr-2 h-4 w-4" />
+                : <Video className="mr-2 h-4 w-4" />}
+              SHOP video · 9s back camera only
+            </Button>
+            {globalCandyMatchCount < 6 && (
+              <p className="text-center text-xs text-muted-foreground">
+                Match {6 - globalCandyMatchCount} more candies across your chats to unlock DUMP and SHOP.
+              </p>
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
 
 
       {/* Stylish blocked popup */}
@@ -1103,6 +1220,23 @@ mediaRecorder.onstop = async () => {
 
       {/* Input */}
       <div className="sticky bottom-0 bg-background border-t border-border/50 p-4">
+        {session && partner && chat && globalCandyMatchCount < 6 && (
+          <CandyMatchGame
+            chatId={chat.id}
+            sessionToken={session.sessionToken}
+            partnerName={partner.username}
+            onUnlockProgressChange={setGlobalCandyMatchCount}
+          />
+        )}
+        {globalCandyMatchCount >= 6 && (
+          <p className="mb-3 text-center text-xs text-emerald-400" role="status">
+            Candy game complete. DUMP and SHOP are available whenever you want to record.
+          </p>
+        )}
+        {postNotice && (
+          <p className="mb-2 text-center text-xs text-emerald-400" role="status">{postNotice}</p>
+        )}
+
         {replyTo && (
           <div className="mb-3 p-3 bg-accent/50 rounded-lg border flex items-start gap-2">
             <button onClick={cancelReply} className="text-muted-foreground hover:text-foreground">
@@ -1120,8 +1254,8 @@ mediaRecorder.onstop = async () => {
             variant="outline"
             size="icon"
             className="h-10 w-10 shrink-0"
-            onClick={startVideoRecording}
-            title="Record video (3 seconds max)"
+            onClick={() => setShowVideoOptions(true)}
+            title="Choose where to post a video"
           >
             <Video className="h-5 w-5" />
           </Button>

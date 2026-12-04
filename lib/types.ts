@@ -30,6 +30,7 @@ export interface EventUser {
   auth_user_id: string | null
   location: string | null
   created_at: string
+  candy_completed_at?: string | null
 }
 
 export interface Chat {

@@ -5,11 +5,12 @@ import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
 import { clearLocalSession } from '@/lib/utils/session'
 import { Button } from '@/components/ui/button'
-import { Users, MessageCircle, Clock, LogOut, MapPin, Crown, X, Eye, Sparkles } from 'lucide-react'
+import { Users, MessageCircle, Clock, LogOut, MapPin, Crown, X, Eye, LayoutGrid, Store } from 'lucide-react'
 import Image from 'next/image'
 
 import { UserCard, SelfieImage } from '@/components/show/user-card'
 import { ChatList } from '@/components/chat/chat-list'
+import { SocialVideoFeed } from '@/components/show/social-video-feed'
 
 import type { Event, EventUser, UserSession, Chat } from '@/lib/types'
 
@@ -25,13 +26,22 @@ interface BlockedUserRelation {
   blocked_id: string
 }
 
+interface CompletedCandyUser {
+  id: string
+  username: string
+  vibe_key: string
+  selfie_url: string | null
+  location: string | null
+  is_vip: boolean
+}
+
 interface ShowFeedProps {
   event: Event
   currentUser: EventUser
   session: UserSession
 }
 
-export function ShowFeed({ event, currentUser }: ShowFeedProps) {
+export function ShowFeed({ event, currentUser, session }: ShowFeedProps) {
   const router = useRouter()
 
   const [users, setUsers] = useState<EventUser[]>([])
@@ -40,7 +50,11 @@ export function ShowFeed({ event, currentUser }: ShowFeedProps) {
 
   const [showLocations, setShowLocations] = useState(false)
 
-  const [showVip, setShowVip] = useState(false)
+  const [showCrown, setShowCrown] = useState(false)
+  const [crownTab, setCrownTab] = useState<'completed' | 'vip'>('completed')
+  const [completedUsers, setCompletedUsers] = useState<CompletedCandyUser[]>([])
+  const [isLoadingCompletedUsers, setIsLoadingCompletedUsers] = useState(false)
+  const [completedUsersError, setCompletedUsersError] = useState<string | null>(null)
   const [vipUsers, setVipUsers] = useState<EventUser[]>([])
 
   const [hostUser, setHostUser] = useState<EventUser | null>(null)
@@ -48,6 +62,7 @@ export function ShowFeed({ event, currentUser }: ShowFeedProps) {
   const [timeRemaining, setTimeRemaining] = useState<string>('')
 
   const [showChats, setShowChats] = useState(false)
+const [activeSocialFeed, setActiveSocialFeed] = useState<'dump' | 'shop' | null>(null)
 const [chats, setChats] = useState<Chat[]>([])
   const [chatsWithMessages, setChatsWithMessages] = useState<Set<string>>(new Set())
   const [blockedIds, setBlockedIds] = useState<Set<string>>(new Set())
@@ -68,10 +83,10 @@ const [chats, setChats] = useState<Chat[]>([])
     router.push('/')
   }
 
-  async function handleStartChat(targetUser: EventUser) {
+  async function handleStartChat(targetUser: EventUser): Promise<boolean> {
     const supabase = createClient()
 
-    const { data: blockedRelation } = await supabase
+    const { data: blockedRelation, error: blockError } = await supabase
       .from('blocked_users')
       .select('id')
       .eq('event_id', event.id)
@@ -79,24 +94,32 @@ const [chats, setChats] = useState<Chat[]>([])
         `and(blocker_id.eq.${currentUser.id},blocked_id.eq.${targetUser.id}),and(blocker_id.eq.${targetUser.id},blocked_id.eq.${currentUser.id})`
       )
       .limit(1)
-      .single()
+      .maybeSingle()
 
+    if (blockError) {
+      console.error('Could not verify chat block status:', blockError)
+      return false
+    }
     if (blockedRelation) {
-      return
+      return false
     }
 
-    const { data: existingChat } = await supabase
+    const { data: existingChat, error: existingChatError } = await supabase
       .from('chats')
       .select('*')
       .eq('event_id', event.id)
       .or(
         `and(user1_id.eq.${currentUser.id},user2_id.eq.${targetUser.id}),and(user1_id.eq.${targetUser.id},user2_id.eq.${currentUser.id})`
       )
-      .single()
+      .maybeSingle()
 
+    if (existingChatError) {
+      console.error('Could not look up existing chat:', existingChatError)
+      return false
+    }
     if (existingChat) {
       router.push(`/show/${event.id}/chat/${existingChat.id}`)
-      return
+      return true
     }
 
     const { data: newChat, error } = await supabase
@@ -111,7 +134,30 @@ const [chats, setChats] = useState<Chat[]>([])
 
     if (!error && newChat) {
       router.push(`/show/${event.id}/chat/${newChat.id}`)
+      return true
     }
+
+    console.error('Could not start chat from social video:', error)
+    return false
+  }
+
+  async function handleTalkToPostOwner(ownerId: string) {
+    const supabase = createClient()
+    const { data: owner, error } = await supabase
+      .from('event_users')
+      .select('*')
+      .eq('event_id', event.id)
+      .eq('id', ownerId)
+      .maybeSingle()
+
+    if (error) {
+      console.error('Could not load video creator:', error)
+      throw new Error("Could not open this creator's chat.")
+    }
+    if (!owner) throw new Error('This creator is no longer available.')
+
+    const opened = await handleStartChat(owner)
+    if (!opened) throw new Error('Could not start this chat.')
   }
 
   const loadUsers = useCallback(async () => {
@@ -166,6 +212,52 @@ const [chats, setChats] = useState<Chat[]>([])
     })
 
     setVipUsers((data || []).filter((vip) => !hiddenIds.has(vip.id)))
+  }, [event.id, currentUser.id])
+
+  const loadCompletedUsers = useCallback(async () => {
+    setIsLoadingCompletedUsers(true)
+    setCompletedUsersError(null)
+
+    const supabase = createClient()
+    const { data, error } = await supabase
+      .from('event_users')
+      .select('id, username, vibe_key, selfie_url, location, is_vip')
+      .eq('event_id', event.id)
+      .not('candy_completed_at', 'is', null)
+      .order('candy_completed_at', { ascending: false })
+
+    if (error) {
+      console.error('Could not load candy game completions:', error)
+      setCompletedUsersError('Could not load completed players.')
+      setIsLoadingCompletedUsers(false)
+      return
+    }
+
+    const { data: blockedRelations, error: blockError } = await supabase
+      .from('blocked_users')
+      .select('blocker_id, blocked_id')
+      .eq('event_id', event.id)
+      .or(`blocker_id.eq.${currentUser.id},blocked_id.eq.${currentUser.id}`)
+
+    if (blockError) {
+      console.error('Could not verify completed player visibility:', blockError)
+      setCompletedUsersError('Could not verify who is visible in the Crown.')
+      setIsLoadingCompletedUsers(false)
+      return
+    }
+
+    const hiddenIds = new Set<string>()
+    for (const relation of blockedRelations ?? []) {
+      hiddenIds.add(relation.blocker_id)
+      hiddenIds.add(relation.blocked_id)
+    }
+
+    setCompletedUsers(
+      ((data ?? []) as CompletedCandyUser[]).filter(
+        (completedUser) => completedUser.id === currentUser.id || !hiddenIds.has(completedUser.id),
+      ),
+    )
+    setIsLoadingCompletedUsers(false)
   }, [event.id, currentUser.id])
 
   useEffect(() => {
@@ -253,14 +345,17 @@ const [chats, setChats] = useState<Chat[]>([])
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'event_users', filter: `event_id=eq.${event.id}` },
-        () => loadUsers()
+        () => {
+          void loadUsers()
+          if (showCrown && crownTab === 'completed') void loadCompletedUsers()
+        }
       )
       .subscribe()
 
     return () => {
       supabase.removeChannel(channel)
     }
-  }, [event.id, loadUsers])
+  }, [event.id, loadUsers, loadCompletedUsers, showCrown, crownTab])
 
   useEffect(() => {
     if (users.length > 0 && currentIndex >= users.length) {
@@ -269,9 +364,10 @@ const [chats, setChats] = useState<Chat[]>([])
   }, [users.length, currentIndex])
 
   useEffect(() => {
-    if (!showVip) return
-    loadVipUsers()
-  }, [showVip, loadVipUsers])
+    if (!showCrown) return
+    if (crownTab === 'completed') void loadCompletedUsers()
+    else void loadVipUsers()
+  }, [showCrown, crownTab, loadCompletedUsers, loadVipUsers])
 
   const broadcastMsgIdsRef = useRef<Set<string>>(new Set())
 
@@ -476,7 +572,12 @@ const [chats, setChats] = useState<Chat[]>([])
                 <Button
                   variant="secondary"
                   className="mt-2 sm:mt-0 ml-0 sm:ml-3 rounded-full cursor-pointer border border-primary/30"
-                  onClick={() => setShowLocations(true)}
+                  onClick={() => {
+                    setActiveSocialFeed(null)
+                    setShowChats(false)
+                    setShowCrown(false)
+                    setShowLocations(true)
+                  }}
                 >
                   <Eye className="h-4 w-4 mr-2" />
                   People
@@ -513,25 +614,94 @@ const [chats, setChats] = useState<Chat[]>([])
       </header>
 
       {/* Main content */}
-      {showVip ? (
+      {activeSocialFeed ? (
+        <SocialVideoFeed
+          eventId={event.id}
+          sessionToken={session.sessionToken}
+          currentUserId={currentUser.id}
+          postType={activeSocialFeed}
+          onTalk={handleTalkToPostOwner}
+          onClose={() => setActiveSocialFeed(null)}
+        />
+      ) : showCrown ? (
         <div className="flex-1 flex flex-col">
           <div className="p-4 border-b border-border/50 bg-background/80 backdrop-blur sticky top-0 z-10 flex items-center justify-between">
             <div className="flex items-center gap-2">
               <Crown className="h-4 w-4 text-amber-300" />
-              <h2 className="font-bold text-amber-300">VIP</h2>
-              <span className="text-xs text-muted-foreground">({vipUsers.length})</span>
+              <h2 className="font-bold text-amber-300">CROWN</h2>
+              <span className="text-xs text-muted-foreground">
+                ({crownTab === 'completed' ? completedUsers.length : vipUsers.length})
+              </span>
             </div>
-            <Button variant="ghost" onClick={() => setShowVip(false)}>
+            <Button variant="ghost" onClick={() => setShowCrown(false)}>
               Close
             </Button>
           </div>
 
           <div className="p-4 space-y-3 overflow-y-auto">
-            <div className="space-y-2">
-              {vipUsers.length === 0 ? (
-                <p className="text-sm text-muted-foreground">No VIPs yet</p>
-              ) : (
-                vipUsers.map((vip) => (
+            <div className="flex gap-2">
+              <Button
+                size="sm"
+                variant={crownTab === 'completed' ? 'secondary' : 'ghost'}
+                onClick={() => setCrownTab('completed')}
+              >
+                Completed
+              </Button>
+              <Button
+                size="sm"
+                variant={crownTab === 'vip' ? 'secondary' : 'ghost'}
+                onClick={() => setCrownTab('vip')}
+              >
+                VIPs
+              </Button>
+            </div>
+
+            {crownTab === 'completed' ? (
+              <div className="space-y-2">
+                {completedUsersError ? (
+                  <p className="text-sm text-destructive" role="alert">{completedUsersError}</p>
+                ) : isLoadingCompletedUsers ? (
+                  <p className="text-sm text-muted-foreground">Loading completed players...</p>
+                ) : completedUsers.length === 0 ? (
+                  <p className="text-sm text-muted-foreground">No players have completed the candy game yet.</p>
+                ) : (
+                  completedUsers.map((completedUser) => (
+                    <div
+                      key={completedUser.id}
+                      className="flex items-center gap-3 bg-card/50 border border-border/50 rounded-xl p-3"
+                    >
+                      <SelfieImage
+                        src={completedUser.selfie_url}
+                        alt={completedUser.username}
+                        className="w-10 h-10 rounded-full object-cover"
+                        fallbackClassName="w-10 h-10 rounded-full bg-amber-500/10 flex items-center justify-center"
+                      />
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2">
+                          <span className="truncate font-semibold">{completedUser.username}</span>
+                          {completedUser.id === currentUser.id && (
+                            <span className="text-xs text-muted-foreground">You</span>
+                          )}
+                          {completedUser.is_vip && <img src="/tick.png" alt="VIP" className="w-4 h-4" />}
+                        </div>
+                        <div className="text-xs text-muted-foreground">{completedUser.vibe_key}</div>
+                        {completedUser.location && (
+                          <div className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
+                            <MapPin className="h-3 w-3" />
+                            {completedUser.location}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+            ) : (
+              <div className="space-y-2">
+                {vipUsers.length === 0 ? (
+                  <p className="text-sm text-muted-foreground">No VIPs yet</p>
+                ) : (
+                  vipUsers.map((vip) => (
                   <div
                     key={vip.id}
                     className="flex items-center justify-between gap-3 bg-card/50 border border-border/50 rounded-xl p-3"
@@ -562,9 +732,10 @@ const [chats, setChats] = useState<Chat[]>([])
                       Peep
                     </Button>
                   </div>
-                ))
-              )}
-            </div>
+                  ))
+                )}
+              </div>
+            )}
           </div>
         </div>
       ) : showLocations ? (
@@ -652,7 +823,7 @@ const [chats, setChats] = useState<Chat[]>([])
       )}
 
       <div className="sticky bottom-0 z-40 bg-background/80 backdrop-blur-lg border-t border-border/50">
-        <div className="grid grid-cols-4 gap-1 px-2 py-2 sm:px-4">
+        <div className="grid grid-cols-5 gap-1 px-2 py-2 sm:px-4">
           <div className="flex flex-col items-center justify-center rounded-xl px-1 py-2 text-center">
             <Users className="h-5 w-5 text-muted-foreground" />
             <span className="mt-1 text-[10px] font-medium leading-tight text-foreground">{userCount} here</span>
@@ -662,7 +833,10 @@ const [chats, setChats] = useState<Chat[]>([])
             variant={showChats ? 'secondary' : 'ghost'}
             className="relative flex h-auto flex-col items-center justify-center gap-1 rounded-xl px-1 py-2"
             onClick={() => {
-              setShowChats(!showChats)
+              setActiveSocialFeed(null)
+              setShowCrown(false)
+              setShowLocations(false)
+              setShowChats((current) => !current)
               if (unreadCount > 0) setUnreadCount(0)
             }}
           >
@@ -676,14 +850,45 @@ const [chats, setChats] = useState<Chat[]>([])
           <Button
             variant="outline"
             className="flex h-auto flex-col items-center justify-center gap-1 rounded-xl border-primary/30 bg-primary/5 px-1 py-2 text-primary hover:bg-primary/10"
-            onClick={() => setShowVip(true)}
-            title="View VIPs"
+            onClick={() => {
+              setActiveSocialFeed(null)
+              setShowCrown(true)
+              setShowLocations(false)
+              setShowChats(false)
+              setCrownTab('completed')
+            }}
+            title="View candy game completions"
           >
-            <Sparkles className="h-5 w-5" />
-            <span className="text-[10px] font-medium leading-tight">
-              <span className="mr-1">{vipUsers.length}</span>
-              <span>VIP</span>
-            </span>
+            <Crown className="h-5 w-5" />
+            <span className="text-[10px] font-medium leading-tight">CROWN</span>
+          </Button>
+
+          <Button
+            variant={activeSocialFeed === 'dump' ? 'secondary' : 'ghost'}
+            className="flex h-auto flex-col items-center justify-center gap-1 rounded-xl px-1 py-2"
+            onClick={() => {
+              setShowChats(false)
+              setShowCrown(false)
+              setShowLocations(false)
+              setActiveSocialFeed('dump')
+            }}
+          >
+            <LayoutGrid className="h-5 w-5 text-muted-foreground" />
+            <span className="text-[10px] font-medium leading-tight">DUMP</span>
+          </Button>
+
+          <Button
+            variant={activeSocialFeed === 'shop' ? 'secondary' : 'ghost'}
+            className="flex h-auto flex-col items-center justify-center gap-1 rounded-xl px-1 py-2"
+            onClick={() => {
+              setShowChats(false)
+              setShowCrown(false)
+              setShowLocations(false)
+              setActiveSocialFeed('shop')
+            }}
+          >
+            <Store className="h-5 w-5 text-muted-foreground" />
+            <span className="text-[10px] font-medium leading-tight">SHOP</span>
           </Button>
 
           {/* <Button

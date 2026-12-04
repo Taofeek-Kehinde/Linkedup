@@ -4,6 +4,21 @@ import { isAdminPagePasswordValid } from '@/lib/utils/admin-page-auth'
 
 export const dynamic = 'force-dynamic'
 
+type EventExpiry = {
+  starts_at: string | null
+  ends_at: string | null
+  duration_hours: number | null
+  created_at: string
+}
+
+function getEventExpiry(event: EventExpiry): number {
+  if (event.ends_at) return new Date(event.ends_at).getTime()
+  const start = event.starts_at
+    ? new Date(event.starts_at).getTime()
+    : new Date(event.created_at).getTime()
+  return start + (event.duration_hours || 15) * 60 * 60 * 1000
+}
+
 export async function POST(request: Request) {
   let body: unknown
   try {
@@ -36,7 +51,8 @@ export async function POST(request: Request) {
     if (action === 'list') {
       const { data, error } = await supabase
         .from('events')
-        .select('id, event_code, show_name, location, locations, status, hidden_from_public, created_at')
+        .select('id, event_code, show_name, location, locations, status, hidden_from_public, starts_at, ends_at, duration_hours, created_at')
+        .eq('status', 'live')
         .order('created_at', { ascending: false })
 
       if (error) {
@@ -44,7 +60,10 @@ export async function POST(request: Request) {
         return NextResponse.json({ error: 'Could not load events.', details: error.message }, { status: 500 })
       }
 
-      return NextResponse.json({ events: data ?? [] }, { headers: { 'Cache-Control': 'no-store' } })
+      const now = Date.now()
+      const activeEvents = (data ?? []).filter((event) => getEventExpiry(event) > now)
+
+      return NextResponse.json({ events: activeEvents }, { headers: { 'Cache-Control': 'no-store' } })
     }
 
     if (action === 'set-visibility') {

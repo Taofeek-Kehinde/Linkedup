@@ -259,7 +259,7 @@ return (
                  size="lg"
                  onClick={onChat}
                >
-                 Peep
+                 Talk
                </Button>
              </div>
            </div>

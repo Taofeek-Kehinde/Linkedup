@@ -9,16 +9,18 @@ import { Camera, ArrowLeft, RotateCcw, Check, Video, Clock3, Link2 } from 'lucid
 const RECORD_DURATION = 3 // seconds
 
 interface SelfieCaptureProps {
-  variant?: 'default' | 'peep'
+  variant?: 'default' | 'join' | 'peep'
+  purpose?: 'peep' | 'dump' | 'shop'
   recordOnCameraChoice?: boolean
   username?: string
-  onCapture: (blob: Blob | null) => void
+  onCapture: (blob: Blob | null, recordingMode: 'selfie' | 'back', durationSeconds: number) => void
   onBack: () => void
   isLoading: boolean
   error: string | null
 }
 
-export function SelfieCapture({ variant = 'default', recordOnCameraChoice = false, username, onCapture, onBack, isLoading, error }: SelfieCaptureProps) {
+export function SelfieCapture({ variant = 'default', purpose, recordOnCameraChoice = false, username, onCapture, onBack, isLoading, error }: SelfieCaptureProps) {
+  const capturePurpose = purpose ?? (variant === 'peep' ? 'peep' : null)
   const videoRef = useRef<HTMLVideoElement>(null)
   const streamRef = useRef<MediaStream | null>(null)
   const mediaRecorderRef = useRef<MediaRecorder | null>(null)
@@ -35,9 +37,10 @@ export function SelfieCapture({ variant = 'default', recordOnCameraChoice = fals
   const [isRecording, setIsRecording] = useState(false)
   const [countdown, setCountdown] = useState(RECORD_DURATION)
   const [capturedVideoUrl, setCapturedVideoUrl] = useState<string | null>(null)
-  const [facingMode, setFacingMode] = useState<'user' | 'environment'>('user')
+  const [facingMode, setFacingMode] = useState<'user' | 'environment'>(capturePurpose === 'shop' ? 'environment' : 'user')
   const [isPhone, setIsPhone] = useState(false)
 
+  const isCircleVariant = variant !== 'default'
   const recordingDuration = variant === 'peep' && facingMode === 'environment' ? 9 : RECORD_DURATION
 
   const startCamera = useCallback(async () => {
@@ -233,7 +236,7 @@ export function SelfieCapture({ variant = 'default', recordOnCameraChoice = fals
 
     const mimeType = mediaRecorderRef.current?.mimeType || chunksRef.current[0]?.type || 'video/webm'
     const finalBlob = new Blob(chunksRef.current, { type: mimeType })
-    onCapture(finalBlob)
+    onCapture(finalBlob, facingMode === 'user' ? 'selfie' : 'back', recordingDuration)
   }
 
   function recordWithCamera(mode: 'user' | 'environment') {
@@ -251,7 +254,7 @@ export function SelfieCapture({ variant = 'default', recordOnCameraChoice = fals
   }
 
   function toggleCamera() {
-    if (variant === 'peep' && isPhone && !isRecording && !capturedVideoUrl) {
+    if (isCircleVariant && isPhone && !isRecording && !capturedVideoUrl) {
       setFacingMode(prev => prev === 'user' ? 'environment' : 'user')
     }
   }
@@ -265,17 +268,17 @@ export function SelfieCapture({ variant = 'default', recordOnCameraChoice = fals
   }, [capturedVideoUrl])
 
   return (
-    <main className={variant === 'peep'
+    <main className={isCircleVariant
       ? 'relative flex h-dvh min-h-dvh flex-col items-center overflow-hidden bg-zinc-950 text-white'
       : 'min-h-dvh flex flex-col items-center justify-center p-4'}
     >
-      {variant === 'peep' && (
+      {isCircleVariant && (
         <>
           <div className="pointer-events-none absolute -left-24 -top-24 h-72 w-72 rounded-full bg-red-600/20 blur-3xl" />
           <div className="pointer-events-none absolute -bottom-28 -right-20 h-80 w-80 rounded-full bg-rose-500/10 blur-3xl" />
         </>
       )}
-      <div className={`relative z-10 w-full ${variant === 'peep'
+      <div className={`relative z-10 w-full ${isCircleVariant
         ? 'flex h-full min-h-0 max-w-none flex-col gap-3 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-[max(0.75rem,env(safe-area-inset-top))] sm:gap-4 sm:px-8'
         : 'max-w-md space-y-6'}`}
       >
@@ -287,45 +290,79 @@ export function SelfieCapture({ variant = 'default', recordOnCameraChoice = fals
             className="group flex min-h-11 w-fit items-center gap-2 rounded-full px-4 text-zinc-400 transition-all duration-200 hover:-translate-x-0.5 hover:bg-white/5 hover:text-white active:scale-95 motion-reduce:transform-none motion-reduce:transition-none"
           >
             <ArrowLeft className="h-4 w-4 transition-transform duration-200 group-hover:-translate-x-1 motion-reduce:transition-none" />
-            Back to home
+            {capturePurpose === 'dump' || capturePurpose === 'shop' ? 'Back to chat' : 'Back to home'}
+          </Button>
+        )}
+        {variant === 'join' && (
+          <Button
+            variant="ghost"
+            onClick={onBack}
+            disabled={isLoading}
+            className="group flex min-h-11 w-fit items-center gap-2 rounded-full px-4 text-zinc-400 transition-all duration-200 hover:-translate-x-0.5 hover:bg-white/5 hover:text-white active:scale-95 motion-reduce:transform-none motion-reduce:transition-none"
+          >
+            <ArrowLeft className="h-4 w-4 transition-transform duration-200 group-hover:-translate-x-1 motion-reduce:transition-none" />
+            Back
           </Button>
         )}
         {/* Header */}
-        <div className={`text-center ${variant === 'peep' ? 'space-y-1.5' : 'space-y-3'}`}>
+        <div className={`text-center ${isCircleVariant ? 'space-y-1.5' : 'space-y-3'}`}>
           {variant === 'peep' && (
             <div className="mx-auto flex h-9 w-9 items-center justify-center rounded-full border border-red-400/20 bg-red-500/10">
-              <Video className="h-4 w-4 text-red-400" />
+              {capturePurpose === 'peep'
+                ? <Video className="h-4 w-4 text-red-400" />
+                : <Camera className="h-4 w-4 text-red-400" />}
             </div>
           )}
-          <h1 className={`font-semibold tracking-tight ${variant === 'peep' ? 'text-3xl sm:text-4xl' : 'text-2xl text-foreground'}`}>
-            {variant === 'peep' ? 'Create a Peep' : 'Record a 3s Clip'}
+          <h1 className={`font-semibold tracking-tight ${isCircleVariant ? 'text-3xl sm:text-4xl' : 'text-2xl text-foreground'}`}>
+            {capturePurpose === 'dump'
+              ? 'Record for DUMP'
+              : capturePurpose === 'shop'
+                ? 'Record for SHOP'
+                : variant === 'peep'
+                  ? 'Create a Peep'
+                  : 'Record a 3s Clip'}
           </h1>
-          <p className={`text-sm ${variant === 'peep' ? 'text-zinc-400' : 'text-muted-foreground'}`}>
+          <p className={`text-sm ${isCircleVariant ? 'text-zinc-400' : 'text-muted-foreground'}`}>
             {username
               ? <>Introduce yourself, <span className="text-primary">{username}</span></>
-              : 'Record a quick selfie video, then share it with anyone.'}
+              : capturePurpose === 'dump'
+                ? 'Choose a 3-second front-camera clip or a 9-second back-camera video.'
+                : capturePurpose === 'shop'
+                  ? 'Record a 9-second video with your back camera.'
+                  : variant === 'peep'
+                    ? 'Choose a 3-second selfie or a 9-second back-camera video.'
+                    : 'Record a quick selfie video, then share it with anyone.'}
           </p>
           {variant === 'peep' && (
             <div className="mx-auto flex max-w-sm items-center justify-center gap-2 text-xs text-zinc-500">
               <span className="inline-flex items-center gap-1"><Clock3 className="h-3.5 w-3.5 text-red-400" />{recordingDuration} seconds</span>
-              <span aria-hidden="true">·</span>
-              <span className="inline-flex items-center gap-1"><Video className="h-3.5 w-3.5 text-red-400" />{facingMode === 'environment' ? 'Audio if permitted' : 'Muted by default'}</span>
-              <span aria-hidden="true">·</span>
-              <span className="inline-flex items-center gap-1"><Clock3 className="h-3.5 w-3.5 text-red-400" />3 hours</span>
+              {capturePurpose === 'peep' ? (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span className="inline-flex items-center gap-1"><Video className="h-3.5 w-3.5 text-red-400" />{facingMode === 'environment' ? 'Audio if permitted' : 'Muted by default'}</span>
+                  <span aria-hidden="true">·</span>
+                  <span className="inline-flex items-center gap-1"><Clock3 className="h-3.5 w-3.5 text-red-400" />3 hours</span>
+                </>
+              ) : (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span className="inline-flex items-center gap-1"><Camera className="h-3.5 w-3.5 text-red-400" />{facingMode === 'environment' ? 'Back camera' : 'Front camera'}</span>
+                </>
+              )}
             </div>
           )}
         </div>
 
         {/* Camera Card */}
-        <Card className={variant === 'peep'
+        <Card className={isCircleVariant
           ? 'flex min-h-0 flex-1 flex-col gap-3 border-0 bg-transparent py-0 text-white shadow-none'
           : 'border-border/50 bg-card/50 backdrop-blur-sm overflow-hidden'}
         >
-          <CardContent className={variant === 'peep'
+          <CardContent className={isCircleVariant
             ? 'flex min-h-0 flex-1 flex-col items-center justify-center gap-3 p-0'
             : 'p-0'}
           >
-            <div className={variant === 'peep'
+            <div className={isCircleVariant
               ? 'relative h-[min(92vw,58dvh,640px,calc(100dvh-22rem))] w-[min(92vw,58dvh,640px,calc(100dvh-22rem))] shrink-0 overflow-hidden rounded-full border border-emerald-500/50 bg-black shadow-[0_0_60px_rgba(0,168,132,0.12)]'
               : 'relative aspect-square bg-black'}
             >
@@ -336,7 +373,7 @@ export function SelfieCapture({ variant = 'default', recordOnCameraChoice = fals
                   autoPlay
                   playsInline
                   muted
-                  className={`${variant === 'peep'
+                  className={`${isCircleVariant
                     ? 'absolute inset-0 h-full w-full rounded-full object-cover'
                     : 'absolute inset-0 h-full w-full object-cover'} ${facingMode === 'user' ? 'scale-x-[-1]' : ''}`}
                 />
@@ -351,13 +388,13 @@ export function SelfieCapture({ variant = 'default', recordOnCameraChoice = fals
                   loop
                   muted
                   playsInline
-                  className={variant === 'peep'
+                  className={isCircleVariant
                     ? 'absolute inset-0 h-full w-full rounded-full object-cover'
                     : 'absolute inset-0 h-full w-full object-cover'}
                 />
               )}
 
-              {variant === 'peep' && (
+              {isCircleVariant && (
                 <div className="pointer-events-none absolute inset-0">
                   <svg viewBox="0 0 100 100" className="absolute inset-0 h-full w-full -rotate-90" aria-hidden="true">
                     <circle cx="50" cy="50" r="48" fill="none" stroke="rgba(0, 168, 132, 0.35)" strokeWidth="1.5" />
@@ -396,9 +433,9 @@ export function SelfieCapture({ variant = 'default', recordOnCameraChoice = fals
               {/* Camera error */}
               {cameraError && !capturedVideoUrl && !isRecording && (
                 <div className="absolute inset-0 flex flex-col items-center justify-center p-6 text-center">
-                  <Camera className="w-12 h-12 text-muted-foreground mb-4" />
-                  <p className="text-sm text-muted-foreground">{cameraError}</p>
-                  <Button variant="outline" className={`mt-4 ${variant === 'peep' ? 'border-white/15 bg-white/5 text-white hover:bg-white/10' : ''}`} onClick={startCamera}>
+                  <Camera className={`w-12 h-12 mb-4 ${isCircleVariant ? 'text-zinc-400' : 'text-muted-foreground'}`} />
+                  <p className={`text-sm ${isCircleVariant ? 'text-zinc-400' : 'text-muted-foreground'}`}>{cameraError}</p>
+                  <Button variant="outline" className={`mt-4 ${isCircleVariant ? 'border-white/15 bg-white/5 text-white hover:bg-white/10' : ''}`} onClick={startCamera}>
                     Try Again
                   </Button>
                 </div>
@@ -412,14 +449,14 @@ export function SelfieCapture({ variant = 'default', recordOnCameraChoice = fals
               )}
 
               {/* Face guide overlay */}
-              {variant !== 'peep' && cameraActive && !capturedVideoUrl && !isRecording && (
+              {variant === 'default' && cameraActive && !capturedVideoUrl && !isRecording && (
                 <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
                   <div className="w-48 h-48 rounded-full border-2 border-dashed border-white/30" />
                 </div>
               )}
 
               {/* Camera controls - only when not recording and no captured video */}
-              {variant !== 'peep' && cameraActive && !capturedVideoUrl && !isRecording && (
+              {variant === 'default' && cameraActive && !capturedVideoUrl && !isRecording && (
                 <div className="absolute bottom-4 left-1/2 -translate-x-1/2 flex items-center gap-4">
                   <Button
                     size="icon"
@@ -440,21 +477,23 @@ export function SelfieCapture({ variant = 'default', recordOnCameraChoice = fals
                 </div>
               )}
             </div>
-            {variant === 'peep' && !capturedVideoUrl && !isRecording && (
+            {isCircleVariant && !capturedVideoUrl && !isRecording && (
               recordOnCameraChoice ? (
                 <div className="flex items-center justify-center gap-10">
-                  <Button
-                    variant="ghost"
-                    aria-label="Record a 3-second selfie"
-                    className="h-auto min-w-16 flex-col gap-1.5 p-0 text-xs text-zinc-400 hover:bg-transparent hover:text-white"
-                    onClick={() => recordWithCamera('user')}
-                    disabled={isLoading}
-                  >
-                    <span className="flex h-11 w-11 items-center justify-center rounded-full bg-white/10 transition-colors hover:bg-white/20">
-                      <Camera className="h-5 w-5 text-white" />
-                    </span>
-                    Selfie
-                  </Button>
+                  {capturePurpose !== 'shop' && (
+                    <Button
+                      variant="ghost"
+                      aria-label="Record a 3-second selfie"
+                      className="h-auto min-w-16 flex-col gap-1.5 p-0 text-xs text-zinc-400 hover:bg-transparent hover:text-white"
+                      onClick={() => recordWithCamera('user')}
+                      disabled={isLoading}
+                    >
+                      <span className="flex h-11 w-11 items-center justify-center rounded-full bg-white/10 transition-colors hover:bg-white/20">
+                        <Camera className="h-5 w-5 text-white" />
+                      </span>
+                      Selfie
+                    </Button>
+                  )}
                   <Button
                     variant="ghost"
                     aria-label="Record a 9-second back-camera video"
@@ -501,7 +540,7 @@ export function SelfieCapture({ variant = 'default', recordOnCameraChoice = fals
                 Microphone access is unavailable. The back-camera video will be recorded without audio.
               </p>
             )}
-            {variant === 'peep' && recordingError && (
+            {isCircleVariant && recordingError && (
               <p className="max-w-sm text-center text-sm text-red-300" role="alert">{recordingError}</p>
             )}
           </CardContent>
@@ -511,39 +550,45 @@ export function SelfieCapture({ variant = 'default', recordOnCameraChoice = fals
         {capturedVideoUrl ? (
           <div className="space-y-3">
             {error && (
-              <p className={`text-center text-sm ${variant === 'peep' ? 'text-red-300' : 'text-destructive'}`} role="alert">{error}</p>
+              <p className={`text-center text-sm ${isCircleVariant ? 'text-red-300' : 'text-destructive'}`} role="alert">{error}</p>
             )}
             <div className="grid grid-cols-2 gap-3">
-              <Button variant="outline" onClick={retakeVideo} disabled={isLoading} className={variant === 'peep' ? 'border-white/10 bg-white/5 text-white hover:bg-white/10' : ''}>
+              <Button variant="outline" onClick={retakeVideo} disabled={isLoading} className={isCircleVariant ? 'border-white/10 bg-white/5 text-white hover:bg-white/10' : ''}>
                 <RotateCcw className="mr-2 h-4 w-4" />
                 Retake
               </Button>
-              <Button onClick={confirmVideo} disabled={isLoading} className={variant === 'peep' ? 'bg-red-600 text-white hover:bg-red-500' : ''}>
+              <Button onClick={confirmVideo} disabled={isLoading} className={isCircleVariant ? 'bg-red-600 text-white hover:bg-red-500' : ''}>
                 {isLoading ? (
                   <Spinner className="mr-2" />
                 ) : (
                   <Check className="mr-2 h-4 w-4" />
                 )}
-                {variant === 'peep' ? 'Publish Peep' : 'Use Video'}
+                {capturePurpose === 'dump'
+                  ? 'Post to DUMP'
+                  : capturePurpose === 'shop'
+                    ? 'Post to SHOP'
+                    : capturePurpose === 'peep'
+                      ? 'Publish Peep'
+                      : 'Use Video'}
               </Button>
             </div>
           </div>
         ) : (
           <div className="space-y-3">
             {error && (
-              <p className={`text-center text-sm ${variant === 'peep' ? 'text-red-300' : 'text-destructive'}`} role="alert">{error}</p>
+              <p className={`text-center text-sm ${isCircleVariant ? 'text-red-300' : 'text-destructive'}`} role="alert">{error}</p>
             )}
             {!isRecording && !recordOnCameraChoice && (
-              <p className={`text-center text-sm ${variant === 'peep' ? 'text-zinc-500' : 'text-muted-foreground'}`}>
-                {variant === 'peep' ? 'Tap the red button when you are ready to record.' : 'Record a 3-second video to continue'}
+              <p className={`text-center text-sm ${isCircleVariant ? 'text-zinc-500' : 'text-muted-foreground'}`}>
+                {isCircleVariant ? 'Tap the red button when you are ready to record.' : 'Record a 3-second video to continue'}
               </p>
             )}
           </div>
         )}
 
         {/* Back button */}
-        {variant !== 'peep' && <div className="text-center">
-          <Button variant="ghost" className="text-muted-foreground" onClick={onBack} disabled={isLoading}>
+        {variant === 'default' && <div className="text-center">
+          <Button variant="ghost" className={isCircleVariant ? 'text-zinc-400 hover:text-white' : 'text-muted-foreground'} onClick={onBack} disabled={isLoading}>
             <ArrowLeft className="mr-2 h-4 w-4" />
             Back
           </Button>
