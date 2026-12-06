@@ -230,7 +230,6 @@ return (
                  )}
                </div>
              </div>
-             <p className="text-sm font-mono text-primary">{user.vibe_key}</p>
              {user.location && (
                <p className="flex items-center gap-1 text-xs text-muted-foreground">
                  <MapPin className="h-3 w-3" />

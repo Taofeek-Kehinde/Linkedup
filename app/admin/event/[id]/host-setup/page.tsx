@@ -4,6 +4,7 @@ import { use } from 'react'
 import { useRouter } from 'next/navigation'
 import { useState, useEffect } from 'react'
 import { createClient } from '@/lib/supabase/client'
+import { requestEventIdentity } from '@/lib/utils/event-identity-client'
 import { Badge } from '@/components/ui/badge' 
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
@@ -46,15 +47,11 @@ export default function HostSetupPage({ params }: { params: Promise<{ id: string
 
       setEvent(eventData)
 
-      const { data: hostData } = await supabase
-        .from('event_users')
-        .select('*')
-        .eq('event_id', eventId)
-        .eq('auth_user_id', user.id)
-        .single()
-
-      if (hostData) {
+      try {
+        const hostData = await requestEventIdentity('session', { action: 'auth', eventId })
         setHostUser(hostData)
+      } catch (hostError) {
+        console.error('Could not load the host event profile:', hostError)
       }
 
       const { data: vipData } = await supabase

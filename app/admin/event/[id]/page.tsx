@@ -880,7 +880,6 @@ export default function EventDetailsPage({ params }: { params: Promise<{ id: str
                           </Badge>
                         )}
                       </div>
-                      <p className="text-xs text-muted-foreground font-mono">{user.vibe_key}</p>
                     </div>
                     
                     <Button

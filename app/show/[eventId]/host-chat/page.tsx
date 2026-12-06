@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Image from 'next/image'
 import { createClient } from '@/lib/supabase/client'
+import { requestEventIdentity } from '@/lib/utils/event-identity-client'
 import type { Event, EventUser, Message } from '@/lib/types'
 
 import { Button } from '@/components/ui/button'
@@ -182,12 +183,12 @@ useEffect(() => {
 
       try {
         const session = JSON.parse(sessionStr)
-
-        const { data: currentUserData } = await supabase
-          .from('event_users')
-          .select('*')
-          .eq('id', session.eventUserId)
-          .single()
+        const currentUserData = await requestEventIdentity('session', {
+          action: 'session',
+          eventId,
+          eventUserId: session.eventUserId,
+          sessionToken: session.sessionToken,
+        })
 
         if (cancelled) return
         if (!currentUserData) {
@@ -209,13 +210,10 @@ useEffect(() => {
         }
         setEvent(eventData)
 
-        const { data: hostRow } = await supabase
-          .from('event_users')
-          .select('*')
-          .eq('event_id', eventId)
-          // host row is identified by the event's host auth user id
-          .eq('auth_user_id', eventData.host_id)
-          .single()
+        const hostRow = await requestEventIdentity('session', {
+          action: 'auth',
+          eventId,
+        })
 
         if (cancelled) return
         if (!hostRow) {
@@ -290,12 +288,12 @@ useEffect(() => {
 
       const { data: reporters } = await supabase
         .from('event_users')
-        .select('id,username,selfie_url,vibe_key,session_token,is_upgraded,is_vip,is_active,last_seen,auth_user_id,location,created_at,event_id')
+        .select('id,username,selfie_url,is_upgraded,is_vip,is_active,last_seen,auth_user_id,location,created_at,event_id')
         .in('id', reporterIds)
 
       const { data: reportedUsersData } = await supabase
         .from('event_users')
-        .select('id,username,selfie_url,vibe_key,session_token,is_upgraded,is_vip,is_active,last_seen,auth_user_id,location,created_at,event_id')
+        .select('id,username,selfie_url,is_upgraded,is_vip,is_active,last_seen,auth_user_id,location,created_at,event_id')
         .in('id', reportedIds)
 
       const reporterMap = new Map((reporters || []).map((u: any) => [u.id, u]))

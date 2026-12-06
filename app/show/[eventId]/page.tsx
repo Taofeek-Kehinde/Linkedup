@@ -4,6 +4,7 @@ import { useEffect, useState, use } from 'react'
 import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
 import { getLocalSession, clearLocalSession } from '@/lib/utils/session'
+import { EventIdentityRequestError, requestEventIdentity } from '@/lib/utils/event-identity-client'
 import { Spinner } from '@/components/ui/spinner'
 import { ShowFeed } from '@/components/show/show-feed'
 import type { Event, EventUser, UserSession } from '@/lib/types'
@@ -15,6 +16,7 @@ export default function ShowPage({ params }: { params: Promise<{ eventId: string
   const [event, setEvent] = useState<Event | null>(null)
   const [currentUser, setCurrentUser] = useState<EventUser | null>(null)
   const [isLoading, setIsLoading] = useState(true)
+  const [loadError, setLoadError] = useState<string | null>(null)
 
   useEffect(() => {
     async function loadData() {
@@ -75,22 +77,35 @@ export default function ShowPage({ params }: { params: Promise<{ eventId: string
 
       setEvent(event)
 
-      // Verify user still exists
-      const { data: user } = await supabase
-        .from('event_users')
-        .select('*')
-        .eq('id', localSession.eventUserId)
-        .eq('session_token', localSession.sessionToken)
-        .eq('is_active', true)
-        .maybeSingle()
+      let user: EventUser
+      try {
+        user = await requestEventIdentity('session', {
+          action: 'session',
+          eventId,
+          eventUserId: localSession.eventUserId,
+          sessionToken: localSession.sessionToken,
+        })
+      } catch (sessionError) {
+        if (
+          sessionError instanceof EventIdentityRequestError
+          && [401, 404].includes(sessionError.status)
+        ) {
+          clearLocalSession()
+          router.push(`/join?code=${event.event_code}`)
+          return
+        }
 
-      if (!user) {
-        clearLocalSession()
-        router.push(`/join?code=${event.event_code}`)
+        console.error('Could not restore the saved event profile:', sessionError)
+        setLoadError(
+          sessionError instanceof Error
+            ? sessionError.message
+            : 'Could not verify your saved event profile.',
+        )
+        setIsLoading(false)
         return
       }
 
-      setCurrentUser(user)
+      setCurrentUser({ ...user, vibe_key: localSession.vibeKey })
       setIsLoading(false)
     }
 
@@ -98,6 +113,22 @@ export default function ShowPage({ params }: { params: Promise<{ eventId: string
   }, [eventId, router])
 
   if (isLoading || !event || !currentUser || !session) {
+    if (loadError) {
+      return (
+        <main className="min-h-dvh flex items-center justify-center bg-background p-4">
+          <div className="max-w-sm text-center">
+            <p className="text-sm text-destructive" role="alert">{loadError}</p>
+            <button
+              type="button"
+              className="mt-4 text-sm text-primary underline"
+              onClick={() => window.location.reload()}
+            >
+              Try again
+            </button>
+          </div>
+        </main>
+      )
+    }
     return (
       <main className="min-h-dvh flex items-center justify-center bg-background">
         <Spinner className="w-8 h-8" />

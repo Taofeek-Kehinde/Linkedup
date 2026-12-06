@@ -43,11 +43,40 @@ async function authenticateEventParticipant(
   }
 
   const adminClient = createAdminClient()
+  const { data: credentials, error: credentialsError } = await adminClient
+    .from('event_user_credentials')
+    .select('event_user_id')
+    .eq('event_id', eventId)
+    .eq('session_token', sessionToken)
+    .maybeSingle()
+
+  let participantId = credentials?.event_user_id
+  if (credentialsError?.code === 'PGRST205') {
+    console.warn('Private event credentials table is not available yet; checking legacy session fields.')
+    const { data: legacyParticipant, error: legacyError } = await adminClient
+      .from('event_users')
+      .select('id')
+      .eq('event_id', eventId)
+      .eq('session_token', sessionToken)
+      .maybeSingle()
+    if (legacyError) {
+      console.error('Event video post legacy session lookup failed:', legacyError)
+      return { response: NextResponse.json({ error: 'Could not verify your event session.' }, { status: 500 }) }
+    }
+    participantId = legacyParticipant?.id
+  } else if (credentialsError) {
+    console.error('Event video post credential lookup failed:', credentialsError)
+    return { response: NextResponse.json({ error: 'Could not verify your event session.' }, { status: 500 }) }
+  }
+  if (!participantId) {
+    return { response: NextResponse.json({ error: 'You are not a participant in this event.' }, { status: 403 }) }
+  }
+
   const { data: participant, error: participantError } = await adminClient
     .from('event_users')
     .select('id, event_id, username, selfie_url, is_active')
+    .eq('id', participantId)
     .eq('event_id', eventId)
-    .eq('session_token', sessionToken)
     .maybeSingle()
 
   if (participantError) {

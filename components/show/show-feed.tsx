@@ -4,7 +4,7 @@ import { useState, useEffect, useCallback, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
 import { Button } from '@/components/ui/button'
-import { Users, MessageCircle, Clock, LogOut, MapPin, Crown, X, Eye, LayoutGrid, Store, Home, RefreshCw } from 'lucide-react'
+import { Users, MessageCircle, Clock, LogOut, MapPin, Crown, X, Eye, LayoutGrid, Store, Home, RefreshCw, Copy, Check } from 'lucide-react'
 import Image from 'next/image'
 
 import { UserCard, SelfieImage } from '@/components/show/user-card'
@@ -30,7 +30,6 @@ const BLOCKED_USERS_CACHE_DURATION_MS = 30_000
 interface CompletedCandyUser {
   id: string
   username: string
-  vibe_key: string
   selfie_url: string | null
   location: string | null
   is_vip: boolean
@@ -51,6 +50,8 @@ export function ShowFeed({ event, currentUser, session }: ShowFeedProps) {
   const usersFetchIdRef = useRef(0)
 
   const [showLocations, setShowLocations] = useState(false)
+  const [recoveryDetailsCopied, setRecoveryDetailsCopied] = useState(false)
+  const [recoveryDetailsCopyError, setRecoveryDetailsCopyError] = useState(false)
 
   const [showCrown, setShowCrown] = useState(false)
   const [crownTab, setCrownTab] = useState<'completed' | 'vip'>('completed')
@@ -86,6 +87,23 @@ const [chats, setChats] = useState<Chat[]>([])
 
   const handleLeave = () => {
     router.push('/')
+  }
+
+  const copyRecoveryDetails = async () => {
+    try {
+      const loginMethod = currentUser.vibe_key
+        ? `Vibe Key: ${currentUser.vibe_key}`
+        : 'Sign in with your linked account'
+      await navigator.clipboard.writeText(
+        `Event Code: ${event.event_code}\nUsername: ${currentUser.username}\n${loginMethod}`,
+      )
+      setRecoveryDetailsCopyError(false)
+      setRecoveryDetailsCopied(true)
+      window.setTimeout(() => setRecoveryDetailsCopied(false), 2500)
+    } catch (error) {
+      console.error('Could not copy event recovery details:', error)
+      setRecoveryDetailsCopyError(true)
+    }
   }
 
   const loadBlockedRelations = useCallback(async (): Promise<BlockedUserRelation[] | null> => {
@@ -267,7 +285,7 @@ const [chats, setChats] = useState<Chat[]>([])
     const supabase = createClient()
     const { data, error } = await supabase
       .from('event_users')
-      .select('id, username, vibe_key, selfie_url, location, is_vip')
+      .select('id, username, selfie_url, location, is_vip')
       .eq('event_id', event.id)
       .eq('is_active', true)
       .not('candy_completed_at', 'is', null)
@@ -653,13 +671,30 @@ const [chats, setChats] = useState<Chat[]>([])
               className="h-7 w-7 shrink-0 rounded-full object-cover ring-2 ring-primary sm:h-8 sm:w-8"
               fallbackClassName="flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded-full bg-linear-to-br from-primary/20 to-secondary/20 ring-2 ring-primary sm:h-8 sm:w-8"
             />
-            <div className="flex min-w-0 items-center gap-2">
-              <div className="min-w-0">
-                <p className="truncate text-sm font-medium text-foreground">{currentUser.username}</p>
-                <p className="truncate text-xs font-mono text-muted-foreground">{currentUser.vibe_key}</p>
-              </div>
+            <div className="flex min-w-0 items-center gap-1">
+              <p className="truncate text-sm font-medium text-foreground">{currentUser.username}</p>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="h-8 w-8 shrink-0"
+                aria-label={recoveryDetailsCopied ? 'Login details copied' : 'Copy login details'}
+                title={recoveryDetailsCopied
+                  ? 'Login details copied'
+                  : currentUser.vibe_key
+                    ? 'Copy event code, username, and Vibe Key'
+                    : 'Copy event code and username'}
+                onClick={copyRecoveryDetails}
+              >
+                {recoveryDetailsCopied
+                  ? <Check className="h-4 w-4 text-green-500" />
+                  : <Copy className="h-4 w-4" />}
+              </Button>
               {currentUser.is_vip && <img src="/tick.png" alt="VIP" className="hidden h-5 w-5 shrink-0 sm:block" />}
             </div>
+            {recoveryDetailsCopyError && (
+              <span className="shrink-0 text-[10px] text-destructive" role="alert">Copy failed</span>
+            )}
           </div>
 
           <div className="flex shrink-0 items-center gap-0 sm:gap-1">
@@ -770,7 +805,6 @@ const [chats, setChats] = useState<Chat[]>([])
                           )}
                           {completedUser.is_vip && <img src="/tick.png" alt="VIP" className="w-4 h-4" />}
                         </div>
-                        <div className="text-xs text-muted-foreground">{completedUser.vibe_key}</div>
                         {completedUser.location && (
                           <div className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
                             <MapPin className="h-3 w-3" />
@@ -804,7 +838,6 @@ const [chats, setChats] = useState<Chat[]>([])
                           <div className="font-semibold">{vip.username}</div>
                           {vip.is_vip && <img src="/tick.png" alt="VIP" className="w-4 h-4" />}
                         </div>
-                        <div className="text-xs text-muted-foreground">{vip.vibe_key}</div>
                         {vip.location && (
                           <div className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
                             <MapPin className="h-3 w-3" />
@@ -859,7 +892,6 @@ const [chats, setChats] = useState<Chat[]>([])
                     />
                     <div>
                       <div className="font-semibold">{u.username}</div>
-                      <div className="text-xs text-muted-foreground">{u.vibe_key}</div>
                       {u.location && (
                         <div className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
                           <MapPin className="h-3 w-3" />

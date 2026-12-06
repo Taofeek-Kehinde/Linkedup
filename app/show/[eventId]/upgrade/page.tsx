@@ -4,6 +4,8 @@ import { useState, use } from 'react'
 import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
 import { getLocalSession, setLocalSession } from '@/lib/utils/session'
+import { EventIdentityRequestError, requestEventIdentity } from '@/lib/utils/event-identity-client'
+import type { EventUser } from '@/lib/types'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -64,47 +66,43 @@ export default function UpgradePage({ params }: { params: Promise<{ eventId: str
 
       // Update event user
       if (signUpData.user) {
-        await upgradeUser(session.eventUserId, signUpData.user.id)
+        await upgradeUser(session.eventUserId)
       }
     } else if (data.user) {
-      await upgradeUser(session.eventUserId, data.user.id)
+      await upgradeUser(session.eventUserId)
     }
   }
 
-  async function upgradeUser(eventUserId: string, authUserId: string) {
-    const supabase = createClient()
-
+  async function upgradeUser(eventUserId: string) {
     const session = getLocalSession()
     if (!session) {
       router.push('/')
       return
     }
 
-    const { data: existingUser, error: lookupError } = await supabase
-      .from('event_users')
-      .select('*')
-      .eq('event_id', eventId)
-      .eq('auth_user_id', authUserId)
-      .eq('is_active', true)
-      .neq('id', eventUserId)
-      .order('created_at', { ascending: true })
-      .limit(1)
-      .maybeSingle()
+    const restoreExistingAccount = async (account: EventUser) => {
+      if (account.id !== eventUserId) {
+        try {
+          await requestEventIdentity('session', {
+            action: 'deactivate',
+            eventId,
+            eventUserId,
+            sessionToken: session.sessionToken,
+          })
+        } catch (archiveError) {
+          console.error('Could not archive the duplicate event identity:', archiveError)
+          setError('Could not switch to your existing event account. Please try again.')
+          setIsLoading(false)
+          return
+        }
+      }
 
-    if (lookupError) {
-      console.error('Could not find an existing account for this event:', lookupError)
-      setError('Could not check for an existing event account. Please try again.')
-      setIsLoading(false)
-      return
-    }
-
-    const restoreExistingAccount = (account: NonNullable<typeof existingUser>) => {
       setLocalSession({
         ...session,
         eventUserId: account.id,
         eventId: account.event_id,
         username: account.username,
-        vibeKey: account.vibe_key,
+        vibeKey: account.id === session.eventUserId ? session.vibeKey : account.vibe_key,
         sessionToken: account.session_token,
         selfieUrl: account.selfie_url,
         isUpgraded: account.is_upgraded,
@@ -114,71 +112,54 @@ export default function UpgradePage({ params }: { params: Promise<{ eventId: str
       router.push(`/show/${eventId}`)
     }
 
-    if (existingUser) {
-      const { error: archiveError } = await supabase
-        .from('event_users')
-        .update({ is_active: false })
-        .eq('id', eventUserId)
-        .eq('session_token', session.sessionToken)
-
-      if (archiveError) {
-        console.error('Could not archive the duplicate event identity:', archiveError)
-        setError('Could not switch to your existing event account. Please try again.')
+    try {
+      const existingAccount = await requestEventIdentity('session', { action: 'auth', eventId })
+      await restoreExistingAccount(existingAccount)
+      return
+    } catch (lookupError) {
+      if (!(lookupError instanceof EventIdentityRequestError) || lookupError.status !== 404) {
+        console.error('Could not look up an existing account for this event:', lookupError)
+        setError(lookupError instanceof Error
+          ? lookupError.message
+          : 'Could not check for an existing event account. Please try again.')
         setIsLoading(false)
         return
       }
-
-      restoreExistingAccount(existingUser)
-      return
     }
 
-    const { error } = await supabase
-      .from('event_users')
-      .update({
-        is_upgraded: true,
-        auth_user_id: authUserId,
+    try {
+      const upgradedUser = await requestEventIdentity('session', {
+        action: 'link-auth',
+        eventId,
+        eventUserId,
+        sessionToken: session.sessionToken,
       })
-      .eq('id', eventUserId)
-      .eq('session_token', session.sessionToken)
-
-    if (error) {
-      if (error.code === '23505') {
-        const { data: racedUser, error: racedLookupError } = await supabase
-          .from('event_users')
-          .select('*')
-          .eq('event_id', eventId)
-          .eq('auth_user_id', authUserId)
-          .eq('is_active', true)
-          .neq('id', eventUserId)
-          .order('created_at', { ascending: true })
-          .limit(1)
-          .maybeSingle()
-
-        if (!racedLookupError && racedUser) {
-          const { error: archiveError } = await supabase
-            .from('event_users')
-            .update({ is_active: false })
-            .eq('id', eventUserId)
-            .eq('session_token', session.sessionToken)
-
-          if (!archiveError) {
-            restoreExistingAccount(racedUser)
-            return
-          }
-          console.error('Could not archive the duplicate event identity:', archiveError)
-        } else if (racedLookupError) {
-          console.error('Could not find the account created during upgrade:', racedLookupError)
+      setLocalSession({
+        ...session,
+        eventUserId: upgradedUser.id,
+        username: upgradedUser.username,
+        vibeKey: upgradedUser.vibe_key || session.vibeKey,
+        sessionToken: upgradedUser.session_token,
+        selfieUrl: upgradedUser.selfie_url,
+        isUpgraded: upgradedUser.is_upgraded,
+        isVip: upgradedUser.is_vip,
+        isActive: upgradedUser.is_active ?? true,
+      })
+      router.push(`/show/${eventId}`)
+    } catch (upgradeError) {
+      if (upgradeError instanceof EventIdentityRequestError && upgradeError.status === 409) {
+        try {
+          const existingAccount = await requestEventIdentity('session', { action: 'auth', eventId })
+          await restoreExistingAccount(existingAccount)
+          return
+        } catch (restoreError) {
+          console.error('Could not restore the linked event account:', restoreError)
         }
       }
-      setError('Failed to upgrade. Please try again.')
+      console.error('Could not link account to event profile:', upgradeError)
+      setError(upgradeError instanceof Error ? upgradeError.message : 'Failed to upgrade. Please try again.')
       setIsLoading(false)
-      return
     }
-
-    // Update local session
-    setLocalSession({ ...session, isUpgraded: true, isVip: session.isVip, isActive: session.isActive ?? true })
-
-    router.push(`/show/${eventId}`)
   }
 
   async function handlePhoneUpgrade(e: React.FormEvent) {
@@ -193,22 +174,24 @@ export default function UpgradePage({ params }: { params: Promise<{ eventId: str
       return
     }
 
-    const supabase = createClient()
-    
-    const { error } = await supabase
-      .from('event_users')
-      .update({ is_upgraded: true })
-      .eq('id', session.eventUserId)
-
-    if (error) {
-      setError('Failed to upgrade. Please try again.')
+    try {
+      const upgradedUser = await requestEventIdentity('session', {
+        action: 'upgrade',
+        eventId,
+        eventUserId: session.eventUserId,
+        sessionToken: session.sessionToken,
+      })
+      setLocalSession({
+        ...session,
+        vibeKey: upgradedUser.vibe_key || session.vibeKey,
+        isUpgraded: upgradedUser.is_upgraded,
+      })
+      router.push(`/show/${eventId}`)
+    } catch (upgradeError) {
+      console.error('Could not upgrade event profile:', upgradeError)
+      setError(upgradeError instanceof Error ? upgradeError.message : 'Failed to upgrade. Please try again.')
       setIsLoading(false)
-      return
     }
-
-    // Update local session
-    setLocalSession({ ...session, isUpgraded: true, isVip: session.isVip, isActive: session.isActive ?? true })
-    router.push(`/show/${eventId}`)
   }
 
   return (

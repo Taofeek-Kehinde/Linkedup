@@ -1055,12 +1055,12 @@ mediaRecorder.onstop = async () => {
 
            <div className="flex-1 min-w-0">
              <h1 className="font-semibold text-foreground truncate">{partner?.username || 'Unknown'}</h1>
-             <p className="text-xs font-mono text-muted-foreground">
+             <p className="text-xs text-muted-foreground">
                {partner?.is_active && !partner?.last_seen
                  ? 'Online'
                  : partner?.last_seen
                  ? `Last seen ${new Date(partner.last_seen).toLocaleTimeString()}`
-                 : partner?.vibe_key}
+                 : 'Offline'}
              </p>
            </div>
 

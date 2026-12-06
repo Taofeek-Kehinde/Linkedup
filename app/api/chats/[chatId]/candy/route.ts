@@ -73,17 +73,47 @@ async function authenticateChat(
   }
 
   const adminClient = createAdminClient()
+  const { data: credentials, error: credentialsError } = await adminClient
+    .from('event_user_credentials')
+    .select('event_user_id, event_id')
+    .eq('session_token', sessionToken)
+    .maybeSingle()
+
+  let participantId = credentials?.event_user_id
+  let participantEventId = credentials?.event_id
+  if (credentialsError?.code === 'PGRST205') {
+    console.warn('Private event credentials table is not available yet; checking legacy session fields.')
+    const { data: legacyParticipant, error: legacyError } = await adminClient
+      .from('event_users')
+      .select('id, event_id')
+      .eq('session_token', sessionToken)
+      .maybeSingle()
+    if (legacyError) {
+      console.error('Candy game legacy session lookup failed:', legacyError)
+      return { response: NextResponse.json({ error: 'Could not verify this chat session.' }, { status: 500 }) }
+    }
+    participantId = legacyParticipant?.id
+    participantEventId = legacyParticipant?.event_id
+  } else if (credentialsError) {
+    console.error('Candy game credential lookup failed:', credentialsError)
+    return { response: NextResponse.json({ error: 'Could not verify this chat session.' }, { status: 500 }) }
+  }
+  if (!participantId || !participantEventId) {
+    return { response: NextResponse.json({ error: 'Your chat session is unavailable.' }, { status: 401 }) }
+  }
+
   const { data: participant, error: participantError } = await adminClient
     .from('event_users')
-    .select('id, event_id')
-    .eq('session_token', sessionToken)
+    .select('id, event_id, is_active')
+    .eq('id', participantId)
+    .eq('event_id', participantEventId)
     .maybeSingle()
 
   if (participantError) {
     console.error('Candy game participant lookup failed:', participantError)
     return { response: NextResponse.json({ error: 'Could not verify this chat session.' }, { status: 500 }) }
   }
-  if (!participant) {
+  if (!participant || !participant.is_active) {
     return { response: NextResponse.json({ error: 'Your chat session is unavailable.' }, { status: 401 }) }
   }
 

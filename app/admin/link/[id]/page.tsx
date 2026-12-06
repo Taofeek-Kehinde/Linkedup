@@ -405,7 +405,6 @@ export default function LinkDetailsPage({ params }: { params: Promise<{ id: stri
                           <Badge variant="secondary" className="text-xs bg-blue-500/20 text-blue-400 border-blue-500/30">Upgraded</Badge>
                         )}
                       </div>
-                      <p className="text-xs text-muted-foreground font-mono">{userItem.vibe_key}</p>
                     </div>
                     <Button variant="outline" size="sm" onClick={() => toggleVip(userItem)}
                       className={userItem.is_vip ? 'bg-blue-500/10 border-blue-500/30 text-blue-400 hover:bg-blue-500/20' : ''}>
