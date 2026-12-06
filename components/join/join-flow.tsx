@@ -17,9 +17,23 @@ import { generateVibeKey } from '@/lib/utils/generate-vibe-key'
 import { generateSessionToken } from '@/lib/utils/generate-session-token'
 import { SelfieCapture } from '@/components/join/selfie-capture'
 import Link from 'next/link'
-import type { Event, UserSession } from '@/lib/types'
+import type { Event, EventUser, UserSession } from '@/lib/types'
 
 type Step = 'code' | 'identity' | 'location' | 'selfie'
+
+function getUserSession(eventUser: EventUser): UserSession {
+  return {
+    eventUserId: eventUser.id,
+    eventId: eventUser.event_id,
+    username: eventUser.username,
+    vibeKey: eventUser.vibe_key,
+    sessionToken: eventUser.session_token,
+    selfieUrl: eventUser.selfie_url,
+    isUpgraded: eventUser.is_upgraded,
+    isVip: eventUser.is_vip,
+    isActive: eventUser.is_active ?? true,
+  }
+}
 
 export function JoinFlow() {
   const router = useRouter()
@@ -108,9 +122,17 @@ export function JoinFlow() {
         .select('*')
         .eq('id', existingSession.eventUserId)
         .eq('session_token', existingSession.sessionToken)
-        .single()
+        .eq('is_active', true)
+        .maybeSingle()
 
-      if (!userError && eventUser) {
+      if (userError) {
+        console.error('Could not validate your saved event identity:', userError)
+        setError('Could not verify your saved account. Please try again.')
+        setIsLoading(false)
+        return
+      }
+
+      if (eventUser) {
         if (joinedViaQr) {
           const { error: vipError } = await supabase
             .from('event_users')
@@ -124,15 +146,16 @@ export function JoinFlow() {
             return
           }
 
-          setLocalSession({ ...existingSession, isVip: true })
+          setLocalSession(getUserSession({ ...eventUser, is_vip: true }))
         }
 
-        // Session is valid! Auto-rejoin the event
         setIsLoading(false)
         router.push(`/show/${event.id}`)
         return
       }
     }
+
+    if (await rejoinAuthenticatedAccount(event)) return
 
     // Session not valid for this event, proceed to create new identity
     setEvent(event)
@@ -142,6 +165,107 @@ export function JoinFlow() {
     setVibeKey(generateVibeKey())
     setStep('identity')
     setIsLoading(false)
+  }
+
+  async function rejoinAuthenticatedAccount(event: Event, authUserId?: string): Promise<boolean> {
+    const supabase = createClient()
+    let accountId = authUserId
+
+    if (!accountId) {
+      const { data: { user }, error: authError } = await supabase.auth.getUser()
+      if (authError) {
+        console.error('Could not identify the signed-in event user:', authError)
+        setError('Could not verify your account. Please try again.')
+        setIsLoading(false)
+        return true
+      }
+      accountId = user?.id
+    }
+
+    if (!accountId) return false
+
+    const { data: existingUser, error: existingUserError } = await supabase
+      .from('event_users')
+      .select('*')
+      .eq('event_id', event.id)
+      .eq('auth_user_id', accountId)
+      .eq('is_active', true)
+      .order('created_at', { ascending: true })
+      .limit(1)
+      .maybeSingle()
+
+    if (existingUserError) {
+      console.error('Could not find your existing event account:', existingUserError)
+      setError('Could not find your existing account. Please try again.')
+      setIsLoading(false)
+      return true
+    }
+    if (!existingUser) return false
+
+    let isVip = existingUser.is_vip ?? false
+    if (joinedViaQr) {
+      const { error: vipError } = await supabase
+        .from('event_users')
+        .update({ joined_via_qr: true, is_vip: true })
+        .eq('id', existingUser.id)
+        .eq('auth_user_id', accountId)
+
+      if (vipError) {
+        console.error('Could not apply the QR join badge:', vipError)
+        setError('Could not apply the QR join badge. Please try scanning again.')
+        setIsLoading(false)
+        return true
+      }
+      isVip = true
+    }
+
+    setLocalSession(getUserSession({ ...existingUser, is_vip: isVip }))
+    setIsLoading(false)
+    router.push(`/show/${event.id}`)
+    return true
+  }
+
+  async function rejoinLocalEventSession(event: Event, session: UserSession): Promise<boolean> {
+    if (session.eventId !== event.id) return false
+
+    const supabase = createClient()
+    const { data: existingUser, error: existingUserError } = await supabase
+      .from('event_users')
+      .select('*')
+      .eq('id', session.eventUserId)
+      .eq('session_token', session.sessionToken)
+      .eq('is_active', true)
+      .maybeSingle()
+
+    if (existingUserError) {
+      console.error('Could not restore your event identity:', existingUserError)
+      setError('Could not restore your account. Please try again.')
+      setIsLoading(false)
+      return true
+    }
+    if (!existingUser) return false
+
+    let isVip = existingUser.is_vip ?? false
+    if (joinedViaQr) {
+      const { error: vipError } = await supabase
+        .from('event_users')
+        .update({ joined_via_qr: true, is_vip: true })
+        .eq('id', existingUser.id)
+        .eq('session_token', session.sessionToken)
+
+      if (vipError) {
+        console.error('Could not apply the QR join badge:', vipError)
+        setError('Could not apply the QR join badge. Please try scanning again.')
+        setIsLoading(false)
+        return true
+      }
+      isVip = true
+    }
+
+    setLocalSession(getUserSession({ ...existingUser, is_vip: isVip }))
+    setIsLoading(false)
+    router.push(`/show/${event.id}`)
+    return true
   }
 
   async function validateCode(code: string) {
@@ -179,6 +303,10 @@ export function JoinFlow() {
       setIsLoading(false)
       return
     }
+
+    const rememberedSession = getLocalSession()
+    if (rememberedSession && await rejoinLocalEventSession(event, rememberedSession)) return
+    if (await rejoinAuthenticatedAccount(event)) return
 
     setEvent(event)
     
@@ -220,6 +348,7 @@ export function JoinFlow() {
       .eq('event_id', event.id)
       .eq('username', rejoinUsername.trim())
       .eq('vibe_key', rejoinVibeKey.trim().toUpperCase())
+      .eq('is_active', true)
       .single()
 
     if (error || !existingUser) {
@@ -229,18 +358,7 @@ export function JoinFlow() {
     }
 
     // Restore session
-    const session: UserSession = {
-      eventUserId: existingUser.id,
-      eventId: event.id,
-      username: existingUser.username,
-      vibeKey: existingUser.vibe_key,
-      sessionToken: existingUser.session_token,
-      selfieUrl: existingUser.selfie_url,
-      isUpgraded: existingUser.is_upgraded,
-      isVip: existingUser.is_vip,
-      isActive: existingUser.is_active ?? true,
-    }
-    setLocalSession(session)
+    setLocalSession(getUserSession(existingUser))
     
     router.push(`/show/${event.id}`)
   }
@@ -267,6 +385,17 @@ export function JoinFlow() {
     setSelfieBlob(blob)
 
     try {
+      const supabase = createClient()
+      const { data: { user: authUser }, error: authError } = await supabase.auth.getUser()
+      if (authError) {
+        console.error('Could not verify the signed-in user before joining:', authError)
+        setError('Could not verify your account. Please try again.')
+        setIsLoading(false)
+        return
+      }
+
+      if (authUser && await rejoinAuthenticatedAccount(event, authUser.id)) return
+
       let selfieUrl = null
 
       // Upload selfie if provided
@@ -296,7 +425,6 @@ export function JoinFlow() {
 
       // Create user
       const sessionToken = generateSessionToken()
-      const supabase = createClient()
 
       const { data: newUser, error } = await supabase
         .from('event_users')
@@ -309,12 +437,16 @@ export function JoinFlow() {
           joined_via_qr: joinedViaQr,
           is_upgraded: false,
           is_active: true,
+          auth_user_id: authUser?.id ?? null,
           location: selectedLocation || null,
         })
         .select()
         .single()
 
       if (error) {
+        if (error.code === '23505' && authUser && await rejoinAuthenticatedAccount(event, authUser.id)) {
+          return
+        }
         console.error('Insert event_user error:', error)
         setError(`Failed to join event: ${error.message || 'Unknown error'}`)
         setIsLoading(false)
@@ -322,18 +454,7 @@ export function JoinFlow() {
       }
 
       // Save session
-      const session: UserSession = {
-        eventUserId: newUser.id,
-        eventId: event.id,
-        username: newUser.username,
-        vibeKey: newUser.vibe_key,
-        sessionToken: newUser.session_token,
-        selfieUrl: newUser.selfie_url,
-        isUpgraded: false,
-        isVip: newUser.is_vip ?? false,
-        isActive: newUser.is_active ?? true,
-      }
-      setLocalSession(session)
+      setLocalSession(getUserSession(newUser))
 
       // Navigate to show
       router.push(`/show/${event.id}`)
@@ -615,6 +736,7 @@ export function JoinFlow() {
     return (
       <SelfieCapture
         variant="join"
+        recordOnCameraChoice
         username={username}
         onCapture={handleSelfieComplete}
         onBack={() => setStep(event?.locations && event.locations.length > 1 ? 'location' : 'identity')}

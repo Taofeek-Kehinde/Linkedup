@@ -15,16 +15,76 @@ CREATE INDEX IF NOT EXISTS idx_blocked_users_pair ON blocked_users(event_id, blo
 
 ALTER TABLE blocked_users ENABLE ROW LEVEL SECURITY;
 
+-- Definer helpers prevent policies from recursively re-reading event_users under RLS.
+CREATE OR REPLACE FUNCTION public.event_user_session_exists(target_event_id uuid, target_user_id uuid)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+  SELECT EXISTS (
+    SELECT 1
+    FROM public.event_users eu
+    WHERE eu.event_id = target_event_id
+      AND eu.id = target_user_id
+      AND eu.session_token IS NOT NULL
+      AND eu.is_active = true
+  );
+$$;
+
+CREATE OR REPLACE FUNCTION public.can_view_event_user_unblocked(target_event_id uuid, target_user_id uuid)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+  SELECT
+    EXISTS (
+      SELECT 1
+      FROM public.events e
+      WHERE e.id = target_event_id
+        AND e.host_id = auth.uid()
+    )
+    OR EXISTS (
+      SELECT 1
+      FROM public.event_users viewer
+      WHERE viewer.session_token IS NOT NULL
+        AND viewer.is_active = true
+        AND viewer.event_id = target_event_id
+        AND EXISTS (
+          SELECT 1
+          FROM public.event_users target
+          WHERE target.id = target_user_id
+            AND target.event_id = target_event_id
+            AND target.is_active = true
+        )
+        AND (
+          viewer.id = target_user_id
+          OR NOT EXISTS (
+            SELECT 1
+            FROM public.blocked_users bu
+            WHERE bu.event_id = viewer.event_id
+              AND (
+                (bu.blocker_id = viewer.id AND bu.blocked_id = target_user_id)
+                OR (bu.blocked_id = viewer.id AND bu.blocker_id = target_user_id)
+              )
+          )
+        )
+    );
+$$;
+
+REVOKE ALL ON FUNCTION public.event_user_session_exists(uuid, uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.event_user_session_exists(uuid, uuid) TO anon, authenticated;
+REVOKE ALL ON FUNCTION public.can_view_event_user_unblocked(uuid, uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.can_view_event_user_unblocked(uuid, uuid) TO anon, authenticated;
+
 DROP POLICY IF EXISTS "Users can view blocks they are part of" ON blocked_users;
 CREATE POLICY "Users can view blocks they are part of" ON blocked_users
   FOR SELECT USING (
-    EXISTS (
-      SELECT 1
-      FROM event_users viewer
-      WHERE viewer.session_token IS NOT NULL
-        AND viewer.event_id = blocked_users.event_id
-        AND viewer.id IN (blocked_users.blocker_id, blocked_users.blocked_id)
-    )
+    public.event_user_session_exists(blocked_users.event_id, blocked_users.blocker_id)
+    OR public.event_user_session_exists(blocked_users.event_id, blocked_users.blocked_id)
     OR blocked_users.event_id IN (
       SELECT id FROM events WHERE host_id = auth.uid()
     )
@@ -33,39 +93,14 @@ CREATE POLICY "Users can view blocks they are part of" ON blocked_users
 DROP POLICY IF EXISTS "Users can create blocks" ON blocked_users;
 CREATE POLICY "Users can create blocks" ON blocked_users
   FOR INSERT WITH CHECK (
-    EXISTS (
-      SELECT 1
-      FROM event_users viewer
-      WHERE viewer.session_token IS NOT NULL
-        AND viewer.event_id = blocked_users.event_id
-        AND viewer.id = blocked_users.blocker_id
-    )
+    public.event_user_session_exists(blocked_users.event_id, blocked_users.blocker_id)
   );
 
 DROP POLICY IF EXISTS "Users can view others in same event" ON event_users;
+DROP POLICY IF EXISTS "Users can view unblocked users in same event" ON event_users;
 CREATE POLICY "Users can view unblocked users in same event" ON event_users
   FOR SELECT USING (
-    event_users.event_id IN (
-      SELECT id FROM events WHERE host_id = auth.uid()
-    )
-    OR EXISTS (
-      SELECT 1
-      FROM event_users viewer
-      WHERE viewer.session_token IS NOT NULL
-        AND viewer.event_id = event_users.event_id
-        AND (
-          viewer.id = event_users.id
-          OR NOT EXISTS (
-            SELECT 1
-            FROM blocked_users bu
-            WHERE bu.event_id = viewer.event_id
-              AND (
-                (bu.blocker_id = viewer.id AND bu.blocked_id = event_users.id)
-                OR (bu.blocked_id = viewer.id AND bu.blocker_id = event_users.id)
-              )
-          )
-        )
-    )
+    public.can_view_event_user_unblocked(event_users.event_id, event_users.id)
   );
 
 DROP POLICY IF EXISTS "Users can update own profile" ON event_users;
@@ -76,27 +111,18 @@ CREATE POLICY "Users can update own profile" ON event_users
       SELECT id FROM events WHERE host_id = auth.uid()
     )
     OR event_users.auth_user_id = auth.uid()
-    OR EXISTS (
-      SELECT 1
-      FROM event_users eu
-      WHERE eu.id = event_users.id
-        AND eu.session_token IS NOT NULL
-    )
+    OR public.event_user_session_exists(event_users.event_id, event_users.id)
   )
   WITH CHECK (
     event_users.event_id IN (
       SELECT id FROM events WHERE host_id = auth.uid()
     )
     OR event_users.auth_user_id = auth.uid()
-    OR EXISTS (
-      SELECT 1
-      FROM event_users eu
-      WHERE eu.id = event_users.id
-        AND eu.session_token IS NOT NULL
-    )
+    OR public.event_user_session_exists(event_users.event_id, event_users.id)
   );
 
 DROP POLICY IF EXISTS "Users can view own chats" ON chats;
+DROP POLICY IF EXISTS "Users can view own unblocked chats" ON chats;
 CREATE POLICY "Users can view own unblocked chats" ON chats
   FOR SELECT USING (
     chats.event_id IN (
@@ -121,6 +147,7 @@ CREATE POLICY "Users can view own unblocked chats" ON chats
   );
 
 DROP POLICY IF EXISTS "Users can create chats" ON chats;
+DROP POLICY IF EXISTS "Users can create unblocked chats" ON chats;
 CREATE POLICY "Users can create unblocked chats" ON chats
   FOR INSERT WITH CHECK (
     EXISTS (
@@ -140,6 +167,7 @@ CREATE POLICY "Users can create unblocked chats" ON chats
   );
 
 DROP POLICY IF EXISTS "Users can update own chats" ON chats;
+DROP POLICY IF EXISTS "Users can update own unblocked chats" ON chats;
 CREATE POLICY "Users can update own unblocked chats" ON chats
   FOR UPDATE
   USING (
@@ -200,6 +228,7 @@ CREATE POLICY "Users can update own unblocked chats" ON chats
   );
 
 DROP POLICY IF EXISTS "Users can view messages" ON messages;
+DROP POLICY IF EXISTS "Users can view messages in unblocked chats" ON messages;
 CREATE POLICY "Users can view messages in unblocked chats" ON messages
   FOR SELECT USING (
     EXISTS (
@@ -231,6 +260,7 @@ CREATE POLICY "Users can view messages in unblocked chats" ON messages
   );
 
 DROP POLICY IF EXISTS "Users can send messages" ON messages;
+DROP POLICY IF EXISTS "Users can send messages in unblocked chats" ON messages;
 CREATE POLICY "Users can send messages in unblocked chats" ON messages
   FOR INSERT WITH CHECK (
     EXISTS (
@@ -253,4 +283,16 @@ CREATE POLICY "Users can send messages in unblocked chats" ON messages
     )
   );
 
-ALTER PUBLICATION supabase_realtime ADD TABLE IF NOT EXISTS blocked_users;
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1
+    FROM pg_publication_tables
+    WHERE pubname = 'supabase_realtime'
+      AND schemaname = 'public'
+      AND tablename = 'blocked_users'
+  ) THEN
+    ALTER PUBLICATION supabase_realtime ADD TABLE public.blocked_users;
+  END IF;
+END;
+$$;

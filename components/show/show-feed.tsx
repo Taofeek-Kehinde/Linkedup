@@ -3,9 +3,8 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
-import { clearLocalSession } from '@/lib/utils/session'
 import { Button } from '@/components/ui/button'
-import { Users, MessageCircle, Clock, LogOut, MapPin, Crown, X, Eye, LayoutGrid, Store } from 'lucide-react'
+import { Users, MessageCircle, Clock, LogOut, MapPin, Crown, X, Eye, LayoutGrid, Store, Home, RefreshCw } from 'lucide-react'
 import Image from 'next/image'
 
 import { UserCard, SelfieImage } from '@/components/show/user-card'
@@ -25,6 +24,8 @@ interface BlockedUserRelation {
   blocker_id: string
   blocked_id: string
 }
+
+const BLOCKED_USERS_CACHE_DURATION_MS = 30_000
 
 interface CompletedCandyUser {
   id: string
@@ -47,6 +48,7 @@ export function ShowFeed({ event, currentUser, session }: ShowFeedProps) {
   const [users, setUsers] = useState<EventUser[]>([])
   const [currentIndex, setCurrentIndex] = useState(0)
   const [userCount, setUserCount] = useState(0)
+  const usersFetchIdRef = useRef(0)
 
   const [showLocations, setShowLocations] = useState(false)
 
@@ -66,6 +68,10 @@ const [activeSocialFeed, setActiveSocialFeed] = useState<'dump' | 'shop' | null>
 const [chats, setChats] = useState<Chat[]>([])
   const [chatsWithMessages, setChatsWithMessages] = useState<Set<string>>(new Set())
   const [blockedIds, setBlockedIds] = useState<Set<string>>(new Set())
+  const blockedUsersCacheRef = useRef<{ relations: BlockedUserRelation[]; expiresAt: number } | null>(null)
+  const blockedUsersQueryRef = useRef<Promise<BlockedUserRelation[] | null> | null>(null)
+  const blockedUsersTableMissingRef = useRef(false)
+  const blockedUsersWarningShownRef = useRef(false)
 
   const [unreadCount, setUnreadCount] = useState(0)
 
@@ -79,31 +85,68 @@ const [chats, setChats] = useState<Chat[]>([])
   }, [notificationPermission])
 
   const handleLeave = () => {
-    clearLocalSession()
     router.push('/')
   }
 
-  async function handleStartChat(targetUser: EventUser): Promise<boolean> {
-    const supabase = createClient()
+  const loadBlockedRelations = useCallback(async (): Promise<BlockedUserRelation[] | null> => {
+    if (blockedUsersTableMissingRef.current) return []
 
-    const { data: blockedRelation, error: blockError } = await supabase
-      .from('blocked_users')
-      .select('id')
-      .eq('event_id', event.id)
-      .or(
-        `and(blocker_id.eq.${currentUser.id},blocked_id.eq.${targetUser.id}),and(blocker_id.eq.${targetUser.id},blocked_id.eq.${currentUser.id})`
-      )
-      .limit(1)
-      .maybeSingle()
-
-    if (blockError) {
-      console.error('Could not verify chat block status:', blockError)
-      return false
+    const cachedRelations = blockedUsersCacheRef.current
+    if (cachedRelations && cachedRelations.expiresAt > Date.now()) {
+      return cachedRelations.relations
     }
+    if (blockedUsersQueryRef.current) return blockedUsersQueryRef.current
+
+    const request = (async () => {
+      const supabase = createClient()
+      const { data, error } = await supabase
+        .from('blocked_users')
+        .select('blocker_id, blocked_id')
+        .eq('event_id', event.id)
+        .or(`blocker_id.eq.${currentUser.id},blocked_id.eq.${currentUser.id}`)
+
+      if (error) {
+        if (error.code === 'PGRST205') {
+          blockedUsersTableMissingRef.current = true
+          if (!blockedUsersWarningShownRef.current) {
+            blockedUsersWarningShownRef.current = true
+            console.warn('Blocked-user filtering is unavailable. Apply scripts/019_create_blocked_users.sql in Supabase.', error)
+          }
+          return []
+        }
+
+        console.error('Could not load blocked event users:', error)
+        return null
+      }
+
+      const relations = data ?? []
+      blockedUsersCacheRef.current = {
+        relations,
+        expiresAt: Date.now() + BLOCKED_USERS_CACHE_DURATION_MS,
+      }
+      return relations
+    })()
+
+    blockedUsersQueryRef.current = request
+    try {
+      return await request
+    } finally {
+      if (blockedUsersQueryRef.current === request) blockedUsersQueryRef.current = null
+    }
+  }, [event.id, currentUser.id])
+
+  async function handleStartChat(targetUser: EventUser): Promise<boolean> {
+    const blockedRelations = await loadBlockedRelations()
+    if (!blockedRelations) return false
+    const blockedRelation = blockedRelations.find((relation) =>
+      (relation.blocker_id === currentUser.id && relation.blocked_id === targetUser.id)
+      || (relation.blocker_id === targetUser.id && relation.blocked_id === currentUser.id)
+    )
     if (blockedRelation) {
       return false
     }
 
+    const supabase = createClient()
     const { data: existingChat, error: existingChatError } = await supabase
       .from('chats')
       .select('*')
@@ -161,19 +204,24 @@ const [chats, setChats] = useState<Chat[]>([])
   }
 
   const loadUsers = useCallback(async () => {
+    const fetchId = ++usersFetchIdRef.current
     const supabase = createClient()
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from('event_users')
       .select('*')
       .eq('event_id', event.id)
+      .eq('is_active', true)
       .neq('id', currentUser.id)
       .order('created_at', { ascending: false })
 
-    const { data: blockedRelations } = await supabase
-      .from('blocked_users')
-      .select('blocker_id, blocked_id')
-      .eq('event_id', event.id)
-      .or(`blocker_id.eq.${currentUser.id},blocked_id.eq.${currentUser.id}`)
+    if (error) {
+      console.error('Could not load event users:', error)
+      return
+    }
+
+    const blockedRelations = await loadBlockedRelations()
+    if (!blockedRelations) return
+    if (fetchId !== usersFetchIdRef.current) return
 
     const hiddenIds = new Set<string>()
     ;(blockedRelations || []).forEach((relation: BlockedUserRelation) => {
@@ -186,7 +234,7 @@ const [chats, setChats] = useState<Chat[]>([])
     setBlockedIds(hiddenIds)
     setUsers(visibleUsers)
     setUserCount(visibleUsers.length + 1)
-  }, [event.id, currentUser.id])
+  }, [event.id, currentUser.id, loadBlockedRelations])
 
   const loadVipUsers = useCallback(async () => {
     const supabase = createClient()
@@ -195,15 +243,13 @@ const [chats, setChats] = useState<Chat[]>([])
       .from('event_users')
       .select('*')
       .eq('event_id', event.id)
+      .eq('is_active', true)
       .eq('is_vip', true)
 
     const { data } = await vipQuery
 
-    const { data: blockedRelations } = await supabase
-      .from('blocked_users')
-      .select('blocker_id, blocked_id')
-      .eq('event_id', event.id)
-      .or(`blocker_id.eq.${currentUser.id},blocked_id.eq.${currentUser.id}`)
+    const blockedRelations = await loadBlockedRelations()
+    if (!blockedRelations) return
 
     const hiddenIds = new Set<string>()
     ;(blockedRelations || []).forEach((relation: BlockedUserRelation) => {
@@ -212,7 +258,7 @@ const [chats, setChats] = useState<Chat[]>([])
     })
 
     setVipUsers((data || []).filter((vip) => !hiddenIds.has(vip.id)))
-  }, [event.id, currentUser.id])
+  }, [event.id, currentUser.id, loadBlockedRelations])
 
   const loadCompletedUsers = useCallback(async () => {
     setIsLoadingCompletedUsers(true)
@@ -223,6 +269,7 @@ const [chats, setChats] = useState<Chat[]>([])
       .from('event_users')
       .select('id, username, vibe_key, selfie_url, location, is_vip')
       .eq('event_id', event.id)
+      .eq('is_active', true)
       .not('candy_completed_at', 'is', null)
       .order('candy_completed_at', { ascending: false })
 
@@ -233,14 +280,8 @@ const [chats, setChats] = useState<Chat[]>([])
       return
     }
 
-    const { data: blockedRelations, error: blockError } = await supabase
-      .from('blocked_users')
-      .select('blocker_id, blocked_id')
-      .eq('event_id', event.id)
-      .or(`blocker_id.eq.${currentUser.id},blocked_id.eq.${currentUser.id}`)
-
-    if (blockError) {
-      console.error('Could not verify completed player visibility:', blockError)
+    const blockedRelations = await loadBlockedRelations()
+    if (!blockedRelations) {
       setCompletedUsersError('Could not verify who is visible in the Crown.')
       setIsLoadingCompletedUsers(false)
       return
@@ -258,19 +299,24 @@ const [chats, setChats] = useState<Chat[]>([])
       ),
     )
     setIsLoadingCompletedUsers(false)
-  }, [event.id, currentUser.id])
+  }, [event.id, currentUser.id, loadBlockedRelations])
 
   useEffect(() => {
     async function loadHost() {
       if (!event.host_id) return
       const supabase = createClient()
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from('event_users')
         .select('*')
         .eq('event_id', event.id)
         .eq('auth_user_id', event.host_id)
-        .single()
+        .eq('is_active', true)
+        .maybeSingle()
 
+      if (error) {
+        console.error('Could not load event host:', error)
+        return
+      }
       if (data) setHostUser(data)
     }
 
@@ -280,11 +326,8 @@ const [chats, setChats] = useState<Chat[]>([])
   const loadChats = useCallback(async () => {
     const supabase = createClient()
 
-    const { data: blockedRelations } = await supabase
-      .from('blocked_users')
-      .select('blocker_id, blocked_id')
-      .eq('event_id', event.id)
-      .or(`blocker_id.eq.${currentUser.id},blocked_id.eq.${currentUser.id}`)
+    const blockedRelations = await loadBlockedRelations()
+    if (!blockedRelations) return
 
     const blockedPartnerIds = new Set<string>()
     const hiddenIds = new Set<string>()
@@ -330,7 +373,7 @@ const [chats, setChats] = useState<Chat[]>([])
     } else {
       setChatsWithMessages(new Set())
     }
-  }, [event.id, currentUser.id])
+  }, [event.id, currentUser.id, loadBlockedRelations])
 
   useEffect(() => {
     loadUsers()
@@ -340,6 +383,9 @@ const [chats, setChats] = useState<Chat[]>([])
 
   useEffect(() => {
     const supabase = createClient()
+    const syncUsersWhenVisible = () => {
+      if (document.visibilityState === 'visible') void loadUsers()
+    }
     const channel = supabase
       .channel(`event-users-${event.id}`)
       .on(
@@ -350,9 +396,21 @@ const [chats, setChats] = useState<Chat[]>([])
           if (showCrown && crownTab === 'completed') void loadCompletedUsers()
         }
       )
-      .subscribe()
+      .subscribe((status) => {
+        if (status === 'SUBSCRIBED') {
+          syncUsersWhenVisible()
+        } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+          console.warn(`Event user realtime subscription ${status.toLowerCase()}; polling will keep the list current.`)
+        }
+      })
 
+    const pollingInterval = window.setInterval(syncUsersWhenVisible, 10_000)
+    window.addEventListener('online', syncUsersWhenVisible)
+    document.addEventListener('visibilitychange', syncUsersWhenVisible)
     return () => {
+      window.clearInterval(pollingInterval)
+      window.removeEventListener('online', syncUsersWhenVisible)
+      document.removeEventListener('visibilitychange', syncUsersWhenVisible)
       supabase.removeChannel(channel)
     }
   }, [event.id, loadUsers, loadCompletedUsers, showCrown, crownTab])
@@ -587,30 +645,58 @@ const [chats, setChats] = useState<Chat[]>([])
           </div>
         </div>
 
-        <div className="flex items-center justify-between px-4 pb-3">
-          <div className="flex items-center gap-2">
+        <div className="flex items-center justify-between gap-1 px-2 pb-3 sm:gap-2 sm:px-4">
+          <div className="flex min-w-0 items-center gap-2">
             <SelfieImage
               src={currentUser.selfie_url}
               alt={currentUser.username}
-              className="w-8 h-8 rounded-full object-cover ring-2 ring-primary"
-              fallbackClassName="w-8 h-8 rounded-full bg-linear-to-br from-primary/20 to-secondary/20 flex items-center justify-center ring-2 ring-primary overflow-hidden"
+              className="h-7 w-7 shrink-0 rounded-full object-cover ring-2 ring-primary sm:h-8 sm:w-8"
+              fallbackClassName="flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded-full bg-linear-to-br from-primary/20 to-secondary/20 ring-2 ring-primary sm:h-8 sm:w-8"
             />
-            <div className="flex items-center gap-2">
-              <div>
-                <p className="text-sm font-medium text-foreground">{currentUser.username}</p>
-                <p className="text-xs font-mono text-muted-foreground">{currentUser.vibe_key}</p>
+            <div className="flex min-w-0 items-center gap-2">
+              <div className="min-w-0">
+                <p className="truncate text-sm font-medium text-foreground">{currentUser.username}</p>
+                <p className="truncate text-xs font-mono text-muted-foreground">{currentUser.vibe_key}</p>
               </div>
-              {currentUser.is_vip && <img src="/tick.png" alt="VIP" className="w-5 h-5" />}
+              {currentUser.is_vip && <img src="/tick.png" alt="VIP" className="hidden h-5 w-5 shrink-0 sm:block" />}
             </div>
           </div>
 
-          {event.locations && event.locations.length > 1 && currentUser.location && (
-            <div className="flex items-center gap-1 text-xs text-primary font-medium bg-primary/10 px-2 py-1 rounded-full">
+          <div className="flex shrink-0 items-center gap-0 sm:gap-1">
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label="Refresh page"
+              title="Refresh page"
+              className="h-9 w-9 sm:h-10 sm:w-10"
+              onClick={() => window.location.reload()}
+            >
+              <RefreshCw className="h-4 w-4 sm:h-5 sm:w-5" />
+            </Button>
+            <div className="flex flex-col items-center justify-center px-1 text-center" aria-label={`${userCount} people here`}>
+              <Users className="h-4 w-4 text-muted-foreground" />
+              <span className="whitespace-nowrap text-[9px] font-medium leading-tight text-foreground sm:text-[10px]">{userCount} here</span>
+            </div>
+            <Button
+              variant="ghost"
+              className="flex h-auto flex-col items-center justify-center gap-1 rounded-xl px-1 py-1 sm:px-2"
+              onClick={handleLeave}
+              aria-label="Logout"
+              title="Logout"
+            >
+              <LogOut className="h-4 w-4 sm:h-5 sm:w-5" />
+              <span className="whitespace-nowrap text-[9px] font-medium leading-tight sm:text-[10px]">Logout</span>
+            </Button>
+          </div>
+        </div>
+        {event.locations && event.locations.length > 1 && currentUser.location && (
+          <div className="flex justify-end px-4 pb-3">
+            <div className="flex items-center gap-1 rounded-full bg-primary/10 px-2 py-1 text-xs font-medium text-primary">
               <MapPin className="h-3 w-3" />
               <span>{currentUser.location}</span>
             </div>
-          )}
-        </div>
+          </div>
+        )}
       </header>
 
       {/* Main content */}
@@ -824,14 +910,24 @@ const [chats, setChats] = useState<Chat[]>([])
 
       <div className="sticky bottom-0 z-40 bg-background/80 backdrop-blur-lg border-t border-border/50">
         <div className="grid grid-cols-5 gap-1 px-2 py-2 sm:px-4">
-          <div className="flex flex-col items-center justify-center rounded-xl px-1 py-2 text-center">
-            <Users className="h-5 w-5 text-muted-foreground" />
-            <span className="mt-1 text-[10px] font-medium leading-tight text-foreground">{userCount} here</span>
-          </div>
+          <Button
+            variant={!showChats && !showCrown && !showLocations && !activeSocialFeed ? 'secondary' : 'ghost'}
+            className="flex h-auto min-w-0 flex-col items-center justify-center gap-1 rounded-xl px-0 py-2 sm:px-1"
+            onClick={() => {
+              setActiveSocialFeed(null)
+              setShowChats(false)
+              setShowCrown(false)
+              setShowLocations(false)
+              setCurrentIndex(0)
+            }}
+          >
+            <Home className="h-5 w-5" />
+            <span className="w-full truncate text-[9px] font-medium leading-tight sm:text-[10px]">HOME</span>
+          </Button>
 
           <Button
             variant={showChats ? 'secondary' : 'ghost'}
-            className="relative flex h-auto flex-col items-center justify-center gap-1 rounded-xl px-1 py-2"
+            className="relative flex h-auto min-w-0 flex-col items-center justify-center gap-1 rounded-xl px-0 py-2 sm:px-1"
             onClick={() => {
               setActiveSocialFeed(null)
               setShowCrown(false)
@@ -841,7 +937,7 @@ const [chats, setChats] = useState<Chat[]>([])
             }}
           >
             <MessageCircle className="h-5 w-5" />
-            <span className="text-[10px] font-medium leading-tight">{chatsWithMessages.size > 0 ? `${chatsWithMessages.size} Chat` : 'Chat'}</span>
+            <span className="w-full truncate text-[9px] font-medium leading-tight sm:text-[10px]">{chatsWithMessages.size > 0 ? `${chatsWithMessages.size} Chat` : 'Chat'}</span>
             {unreadCount > 0 && (
               <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-emerald-500 border-2 border-background" />
             )}
@@ -849,7 +945,7 @@ const [chats, setChats] = useState<Chat[]>([])
 
           <Button
             variant="outline"
-            className="flex h-auto flex-col items-center justify-center gap-1 rounded-xl border-primary/30 bg-primary/5 px-1 py-2 text-primary hover:bg-primary/10"
+            className="flex h-auto min-w-0 flex-col items-center justify-center gap-1 rounded-xl border-primary/30 bg-primary/5 px-0 py-2 text-primary hover:bg-primary/10 sm:px-1"
             onClick={() => {
               setActiveSocialFeed(null)
               setShowCrown(true)
@@ -860,12 +956,12 @@ const [chats, setChats] = useState<Chat[]>([])
             title="View candy game completions"
           >
             <Crown className="h-5 w-5" />
-            <span className="text-[10px] font-medium leading-tight">CROWN</span>
+            <span className="w-full truncate text-[9px] font-medium leading-tight sm:text-[10px]">CROWN</span>
           </Button>
 
           <Button
             variant={activeSocialFeed === 'dump' ? 'secondary' : 'ghost'}
-            className="flex h-auto flex-col items-center justify-center gap-1 rounded-xl px-1 py-2"
+            className="flex h-auto min-w-0 flex-col items-center justify-center gap-1 rounded-xl px-0 py-2 sm:px-1"
             onClick={() => {
               setShowChats(false)
               setShowCrown(false)
@@ -874,12 +970,12 @@ const [chats, setChats] = useState<Chat[]>([])
             }}
           >
             <LayoutGrid className="h-5 w-5 text-muted-foreground" />
-            <span className="text-[10px] font-medium leading-tight">DUMP</span>
+            <span className="w-full truncate text-[9px] font-medium leading-tight sm:text-[10px]">DUMP</span>
           </Button>
 
           <Button
             variant={activeSocialFeed === 'shop' ? 'secondary' : 'ghost'}
-            className="flex h-auto flex-col items-center justify-center gap-1 rounded-xl px-1 py-2"
+            className="flex h-auto min-w-0 flex-col items-center justify-center gap-1 rounded-xl px-0 py-2 sm:px-1"
             onClick={() => {
               setShowChats(false)
               setShowCrown(false)
@@ -888,7 +984,7 @@ const [chats, setChats] = useState<Chat[]>([])
             }}
           >
             <Store className="h-5 w-5 text-muted-foreground" />
-            <span className="text-[10px] font-medium leading-tight">SHOP</span>
+            <span className="w-full truncate text-[9px] font-medium leading-tight sm:text-[10px]">SHOP</span>
           </Button>
 
           {/* <Button
@@ -947,10 +1043,6 @@ const [chats, setChats] = useState<Chat[]>([])
             <span className="text-[10px] font-medium leading-tight">Host</span>
           </Button> */}
 
-          <Button variant="ghost" className="flex h-auto flex-col items-center justify-center gap-1 rounded-xl px-1 py-2" onClick={handleLeave}>
-            <LogOut className="h-5 w-5" />
-            <span className="text-[10px] font-medium leading-tight">Logout</span>
-          </Button>
         </div>
       </div>
     </main>

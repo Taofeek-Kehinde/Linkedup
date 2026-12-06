@@ -80,7 +80,9 @@ export default function ShowPage({ params }: { params: Promise<{ eventId: string
         .from('event_users')
         .select('*')
         .eq('id', localSession.eventUserId)
-        .single()
+        .eq('session_token', localSession.sessionToken)
+        .eq('is_active', true)
+        .maybeSingle()
 
       if (!user) {
         clearLocalSession()

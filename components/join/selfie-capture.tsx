@@ -494,18 +494,20 @@ export function SelfieCapture({ variant = 'default', purpose, recordOnCameraChoi
                       Selfie
                     </Button>
                   )}
-                  <Button
-                    variant="ghost"
-                    aria-label="Record a 9-second back-camera video"
-                    className="h-auto min-w-16 flex-col gap-1.5 p-0 text-xs text-zinc-400 hover:bg-transparent hover:text-white"
-                    onClick={() => recordWithCamera('environment')}
-                    disabled={isLoading}
-                  >
-                    <span className="flex h-11 w-11 items-center justify-center rounded-full bg-white/10 transition-colors hover:bg-white/20">
-                      <Camera className="h-5 w-5 text-white" />
-                    </span>
-                    Back cam
-                  </Button>
+                  {variant !== 'join' && (
+                    <Button
+                      variant="ghost"
+                      aria-label="Record a 9-second back-camera video"
+                      className="h-auto min-w-16 flex-col gap-1.5 p-0 text-xs text-zinc-400 hover:bg-transparent hover:text-white"
+                      onClick={() => recordWithCamera('environment')}
+                      disabled={isLoading}
+                    >
+                      <span className="flex h-11 w-11 items-center justify-center rounded-full bg-white/10 transition-colors hover:bg-white/20">
+                        <Camera className="h-5 w-5 text-white" />
+                      </span>
+                      Back cam
+                    </Button>
+                  )}
                 </div>
               ) : (
                 <div className="flex items-center justify-center gap-5">
