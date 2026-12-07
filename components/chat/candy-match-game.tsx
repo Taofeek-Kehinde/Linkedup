@@ -152,6 +152,7 @@ export function CandyMatchGame({ chatId, sessionToken, partnerName, onCompletion
       if (!response.ok) {
         if (response.status === 409) {
           await loadGame()
+          setError(result.error || 'That candy swap is no longer available.')
           return
         }
         throw new Error(result.error || 'Could not submit your candy offer.')

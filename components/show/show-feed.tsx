@@ -167,11 +167,14 @@ const [chats, setChats] = useState<Chat[]>([])
     const supabase = createClient()
     const { data: existingChat, error: existingChatError } = await supabase
       .from('chats')
-      .select('*')
+      .select('id')
       .eq('event_id', event.id)
       .or(
         `and(user1_id.eq.${currentUser.id},user2_id.eq.${targetUser.id}),and(user1_id.eq.${targetUser.id},user2_id.eq.${currentUser.id})`
       )
+      .order('is_active', { ascending: false })
+      .order('created_at', { ascending: true })
+      .limit(1)
       .maybeSingle()
 
     if (existingChatError) {

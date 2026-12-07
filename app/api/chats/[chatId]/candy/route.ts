@@ -216,6 +216,7 @@ async function loadCandyState(
   const waitingForPartner = ownPendingColor !== null
   const pendingElsewhere = progress.pendingChatIds.some((pendingChatId) => pendingChatId !== chat.id)
   const partnerPendingElsewhere = partnerProgress.pendingChatIds.some((pendingChatId) => pendingChatId !== chat.id)
+  const replyingToOffer = partnerPendingColor !== null
 
   return {
     state: {
@@ -234,8 +235,7 @@ async function loadCandyState(
         && !partnerProgress.complete
         && !waitingForPartner
         && !hasSwappedWithPartner
-        && !pendingElsewhere
-        && !partnerPendingElsewhere,
+        && (replyingToOffer || (!pendingElsewhere && !partnerPendingElsewhere)),
       featuresUnlocked: progress.complete,
     },
     error: null,
@@ -293,7 +293,17 @@ export async function POST(request: NextRequest, { params }: CandyRouteProps) {
       return NextResponse.json({ error: 'Your candy game is complete.' }, { status: 409 })
     }
 
-    const { error: submitError } = await auth.adminClient.rpc('submit_chat_candy_pick', {
+    const { state: currentState, error: stateError } = await loadCandyState(
+      auth.adminClient,
+      auth.chat,
+      auth.participant,
+    )
+    if (!currentState) return NextResponse.json({ error: stateError }, { status: 500 })
+
+    const submitFunction = currentState.partnerPendingColor
+      ? 'respond_chat_candy_offer'
+      : 'submit_chat_candy_pick'
+    const { error: submitError } = await auth.adminClient.rpc(submitFunction, {
       p_chat_id: auth.chat.id,
       p_user_id: auth.participant.id,
       p_color: color,
@@ -311,6 +321,11 @@ export async function POST(request: NextRequest, { params }: CandyRouteProps) {
       }
       if (submitError.code === '42501') {
         return NextResponse.json({ error: 'Candy swaps are unavailable in this chat.' }, { status: 403 })
+      }
+      if (submitError.code === '42883' || submitError.code === 'PGRST202') {
+        return NextResponse.json({
+          error: 'Candy reply setup is incomplete. Apply scripts/038_allow_candy_offer_responses.sql in Supabase.',
+        }, { status: 500 })
       }
       console.error('Candy choice submission failed:', submitError)
       return NextResponse.json({ error: 'Could not submit your candy choice.' }, { status: 500 })
