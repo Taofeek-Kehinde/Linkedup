@@ -89,7 +89,7 @@ export default function ChatPage() {
         `and(blocker_id.eq.${user1Id},blocked_id.eq.${user2Id}),and(blocker_id.eq.${user2Id},blocked_id.eq.${user1Id})`
       )
       .limit(1)
-      .single()
+      .maybeSingle()
 
     return Boolean(data)
   }

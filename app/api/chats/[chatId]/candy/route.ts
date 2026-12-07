@@ -195,6 +195,12 @@ async function loadCandyState(
 
   if (error) {
     console.error('Candy game state lookup failed:', error)
+    if (error.code === '42703' || error.code === 'PGRST204') {
+      return {
+        state: null,
+        error: 'Candy game setup is incomplete. Apply scripts/034_track_candy_inventory.sql in Supabase.',
+      }
+    }
     return { state: null, error: 'Could not load the candy game.' }
   }
 

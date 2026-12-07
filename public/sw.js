@@ -1,4 +1,4 @@
-const CACHE_NAME = "linkedup-cache-v3";
+const CACHE_NAME = "linkedup-cache-v4";
 
 const FILES_TO_CACHE = [
   "/",
@@ -30,16 +30,19 @@ self.addEventListener("install", (event) => {
 // 2. Clear out older version caches when a new version activates
 self.addEventListener("activate", (event) => {
   event.waitUntil(
-    caches.keys().then((cacheNames) => {
-      return Promise.all(
-        cacheNames.map((cache) => {
-          if (cache !== CACHE_NAME) {
-            console.log("Clearing old cache:", cache);
-            return caches.delete(cache);
-          }
-        })
-      );
-    })
+    Promise.all([
+      caches.keys().then((cacheNames) => {
+        return Promise.all(
+          cacheNames.map((cache) => {
+            if (cache !== CACHE_NAME) {
+              console.log("Clearing old cache:", cache);
+              return caches.delete(cache);
+            }
+          })
+        );
+      }),
+      self.clients.claim()
+    ])
   );
 });
 
@@ -47,41 +50,32 @@ self.addEventListener("activate", (event) => {
 self.addEventListener("fetch", (event) => {
   const requestUrl = new URL(event.request.url);
   if (
-    event.request.method === "GET" &&
-    requestUrl.origin === self.location.origin &&
-    requestUrl.pathname.startsWith("/smiles/")
+    event.request.method !== "GET" ||
+    requestUrl.origin !== self.location.origin ||
+    requestUrl.pathname.startsWith("/api/")
   ) {
-    event.respondWith(
-      caches.open(CACHE_NAME).then(async (cache) => {
-        const cachedResponse = await cache.match(event.request);
-        if (cachedResponse) return cachedResponse;
+    return;
+  }
 
+  const isSmilesAsset = requestUrl.pathname.startsWith("/smiles/");
+  if (!isSmilesAsset && !FILES_TO_CACHE.includes(requestUrl.pathname)) return;
+
+  event.respondWith(
+    caches.open(CACHE_NAME).then(async (cache) => {
+      try {
         const networkResponse = await fetch(event.request);
         if (networkResponse.ok) {
           await cache.put(event.request, networkResponse.clone());
         }
         return networkResponse;
-      })
-    );
-    return;
-  }
-
-  event.respondWith(
-    fetch(event.request)
-      .then((networkResponse) => {
-        // If the network request works, clone it into the cache for offline use
-        if (networkResponse && networkResponse.status === 200 && event.request.method === "GET") {
-          const cacheCopy = networkResponse.clone();
-          caches.open(CACHE_NAME).then((cache) => {
-            cache.put(event.request, cacheCopy);
-          });
-        }
-        return networkResponse;
-      })
-      .catch(() => {
-        // If internet is down, load from cache
-        return caches.match(event.request);
-      })
+      } catch {
+        const cachedResponse = await cache.match(event.request);
+        return cachedResponse ?? new Response("Offline and no cached copy is available.", {
+          status: 503,
+          headers: { "Content-Type": "text/plain; charset=utf-8" }
+        });
+      }
+    })
   );
 });
 
