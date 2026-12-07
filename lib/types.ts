@@ -49,7 +49,7 @@ export interface Message {
   content: string
   created_at: string
   reply_to_id: string | null
-  message_type: 'text' | 'video' | 'audio'
+  message_type: 'text' | 'video' | 'audio' | 'candy_missed'
 }
 
 export interface BlockedUser {

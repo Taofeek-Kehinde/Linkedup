@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { getCandyInventoryProgress } from '@/lib/server/candy-match-progress'
+import type { IncomingCandyOffer } from '@/lib/server/candy-match-progress'
 
 export const dynamic = 'force-dynamic'
 
@@ -42,6 +43,7 @@ type AuthResult = AuthenticatedChat | { response: NextResponse }
 type CandyGameState = {
   inventory: CandyColor[]
   reservedColors: CandyColor[]
+  incomingOffer: (IncomingCandyOffer & { partnerName: string }) | null
   pendingColor: CandyColor | null
   partnerPendingColor: CandyColor | null
   pendingExpiresAt: string | null
@@ -182,6 +184,27 @@ async function loadCandyState(
     return { state: null, error: partnerProgress.error }
   }
 
+  const externalOffer = progress.incomingOffers.find((offer) => offer.chatId !== chat.id)
+  let incomingOffer: CandyGameState['incomingOffer'] = null
+  if (externalOffer) {
+    const { data: offerer, error: offererError } = await adminClient
+      .from('event_users')
+      .select('username')
+      .eq('id', externalOffer.partnerId)
+      .eq('event_id', chat.event_id)
+      .maybeSingle()
+
+    if (offererError || !offerer) {
+      console.error('Candy offer sender lookup failed:', offererError ?? 'Sender not found.')
+      return { state: null, error: 'Could not load the candy offer sender.' }
+    }
+
+    incomingOffer = {
+      ...externalOffer,
+      partnerName: offerer.username,
+    }
+  }
+
   const { data, error } = await adminClient
     .from('chat_candy_rounds')
     .select('round_number, created_at, user1_color, user2_color, user1_gave_color, user2_gave_color')
@@ -222,6 +245,7 @@ async function loadCandyState(
     state: {
       inventory: progress.inventory,
       reservedColors: progress.reservedColors,
+      incomingOffer,
       pendingColor: ownPendingColor,
       partnerPendingColor,
       pendingExpiresAt,

@@ -299,7 +299,10 @@ export default function ChatPage() {
 
           if (newMsg.sender_id !== session?.eventUserId && session) {
             playBeep()
-showNotification(newMsg.content, partner?.username || 'Chat')
+            showNotification(
+              newMsg.message_type === 'candy_missed' ? 'A candy offer expired.' : newMsg.content,
+              partner?.username || 'Chat',
+            )
           }
 
 
@@ -1177,6 +1180,24 @@ mediaRecorder.onstop = async () => {
             const messageType = message.message_type
               || 'text'
 
+            if (messageType === 'candy_missed') {
+              return (
+                <div key={message.id} className="flex justify-center">
+                  <div
+                    className="max-w-[85%] rounded-full border border-amber-400/20 bg-amber-950/30 px-4 py-2 text-center text-xs text-amber-100/80"
+                    role="note"
+                  >
+                    {isOwn
+                      ? `Your ${message.content} candy offer to ${partner?.username || 'your chat partner'} expired.`
+                      : `You missed a ${message.content} candy from ${partner?.username || 'your chat partner'}.`}
+                    <span className="ml-2 text-[10px] text-amber-100/50">
+                      {new Date(message.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                    </span>
+                  </div>
+                </div>
+              )
+            }
+
             return (
               <div
                 key={message.id}
@@ -1250,6 +1271,7 @@ mediaRecorder.onstop = async () => {
             chatId={chat.id}
             sessionToken={session.sessionToken}
             partnerName={partner.username}
+            onOpenChat={(offerChatId) => router.push(`/show/${eventId}/chat/${offerChatId}`)}
             onCompletionChange={setCandyGameComplete}
           />
         )}

@@ -8,10 +8,18 @@ const CANDY_COLORS: CandyColor[] = ['red', 'purple', 'blue', 'green', 'yellow']
 
 type CandyRoundRow = {
   chat_id: string
+  created_at: string
   user1_color: CandyColor | null
   user2_color: CandyColor | null
   user1_gave_color: CandyColor | null
   user2_gave_color: CandyColor | null
+}
+
+export type IncomingCandyOffer = {
+  chatId: string
+  partnerId: string
+  color: CandyColor
+  expiresAt: string
 }
 
 type CandyInventoryRow = {
@@ -26,6 +34,7 @@ export type CandyInventoryProgress = {
   inventory: CandyColor[] | null
   reservedColors: CandyColor[]
   pendingChatIds: string[]
+  incomingOffers: IncomingCandyOffer[]
   partnerIds: string[]
   complete: boolean | null
   error: string | null
@@ -36,6 +45,7 @@ function emptyProgress(error: string): CandyInventoryProgress {
     inventory: null,
     reservedColors: [],
     pendingChatIds: [],
+    incomingOffers: [],
     partnerIds: [],
     complete: null,
     error,
@@ -53,7 +63,7 @@ export async function getCandyInventoryProgress(
   if (expiryError) {
     console.error('Candy offer expiry failed:', expiryError)
     return emptyProgress(expiryError.code === '42883' || expiryError.code === 'PGRST202'
-      ? 'Candy offer timeout setup is incomplete. Apply scripts/037_expire_candy_offers.sql in Supabase.'
+      ? 'Candy offer timeout setup is incomplete. Apply scripts/037_expire_candy_offers.sql and scripts/040_persist_missed_candy_offers.sql in Supabase.'
       : 'Could not expire pending candy offers.')
   }
 
@@ -105,7 +115,7 @@ export async function getCandyInventoryProgress(
 
   const { data: chats, error: chatsError } = await adminClient
     .from('chats')
-    .select('id, user1_id, user2_id')
+    .select('id, user1_id, user2_id, is_active')
     .or(`user1_id.eq.${participantId},user2_id.eq.${participantId}`)
 
   if (chatsError) {
@@ -118,11 +128,12 @@ export async function getCandyInventoryProgress(
   const partnerIds = new Set<string>()
   const reservedColors: CandyColor[] = []
   const pendingChatIds = new Set<string>()
+  const incomingOffers: IncomingCandyOffer[] = []
 
   if (chatIds.length > 0) {
     const { data: rounds, error: roundsError } = await adminClient
       .from('chat_candy_rounds')
-      .select('chat_id, user1_color, user2_color, user1_gave_color, user2_gave_color')
+      .select('chat_id, created_at, user1_color, user2_color, user1_gave_color, user2_gave_color')
       .in('chat_id', chatIds)
 
     if (roundsError) {
@@ -143,6 +154,16 @@ export async function getCandyInventoryProgress(
       const offeredColor = isUser1 ? round.user1_gave_color : round.user2_gave_color
       pendingChatIds.add(round.chat_id)
       if (offeredColor !== null) reservedColors.push(offeredColor)
+
+      const partnerOfferColor = isUser1 ? round.user2_gave_color : round.user1_gave_color
+      if (partnerOfferColor !== null && chat.is_active) {
+        incomingOffers.push({
+          chatId: round.chat_id,
+          partnerId: isUser1 ? chat.user2_id : chat.user1_id,
+          color: partnerOfferColor,
+          expiresAt: new Date(new Date(round.created_at).getTime() + 10_000).toISOString(),
+        })
+      }
     }
   }
 
@@ -152,6 +173,7 @@ export async function getCandyInventoryProgress(
     inventory,
     reservedColors,
     pendingChatIds: [...pendingChatIds],
+    incomingOffers,
     partnerIds: [...partnerIds],
     complete,
     error: null,

@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Check, Candy, LockKeyhole } from 'lucide-react'
+import { Check, Candy, Clock3, LockKeyhole } from 'lucide-react'
 import Image from 'next/image'
 import {
   Dialog,
@@ -12,9 +12,18 @@ import {
 
 type CandyColor = 'red' | 'yellow' | 'green' | 'blue' | 'purple'
 
+type IncomingCandyOffer = {
+  chatId: string
+  partnerId: string
+  color: CandyColor
+  expiresAt: string
+  partnerName: string
+}
+
 type CandyGameState = {
   inventory: CandyColor[]
   reservedColors: CandyColor[]
+  incomingOffer: IncomingCandyOffer | null
   pendingColor: CandyColor | null
   partnerPendingColor: CandyColor | null
   pendingExpiresAt: string | null
@@ -32,6 +41,7 @@ type CandyMatchGameProps = {
   chatId: string
   sessionToken: string
   partnerName: string
+  onOpenChat: (chatId: string) => void
   onCompletionChange?: (complete: boolean) => void
 }
 
@@ -43,8 +53,9 @@ const CANDY_IMAGE_BY_COLOR: Record<CandyColor, string> = {
   yellow: '/candies/five.jpeg',
 }
 
-export function CandyMatchGame({ chatId, sessionToken, partnerName, onCompletionChange }: CandyMatchGameProps) {
+export function CandyMatchGame({ chatId, sessionToken, partnerName, onOpenChat, onCompletionChange }: CandyMatchGameProps) {
   const [game, setGame] = useState<CandyGameState | null>(null)
+  const [countdownNow, setCountdownNow] = useState(Date.now())
   const [isLoading, setIsLoading] = useState(true)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [repeatSwapPromptOpen, setRepeatSwapPromptOpen] = useState(false)
@@ -111,7 +122,7 @@ export function CandyMatchGame({ chatId, sessionToken, partnerName, onCompletion
 
     const intervalId = window.setInterval(() => {
       if (document.visibilityState === 'visible') void loadGame()
-    }, game.waitingForPartner || game.partnerPendingColor ? 2000 : 5000)
+    }, game.waitingForPartner || game.partnerPendingColor ? 1000 : 2000)
     return () => window.clearInterval(intervalId)
   }, [Boolean(game), game?.waitingForPartner, game?.partnerPendingColor, loadGame])
 
@@ -124,6 +135,15 @@ export function CandyMatchGame({ chatId, sessionToken, partnerName, onCompletion
     )
     return () => window.clearTimeout(timeoutId)
   }, [game?.pendingExpiresAt, game?.waitingForPartner, game?.partnerPendingColor, loadGame])
+
+  useEffect(() => {
+    if (!game?.pendingExpiresAt && !game?.incomingOffer) return
+
+    const updateCountdown = () => setCountdownNow(Date.now())
+    updateCountdown()
+    const intervalId = window.setInterval(updateCountdown, 250)
+    return () => window.clearInterval(intervalId)
+  }, [game?.pendingExpiresAt, game?.incomingOffer?.expiresAt])
 
   useEffect(() => () => {
     if (noticeTimeoutRef.current !== null) window.clearTimeout(noticeTimeoutRef.current)
@@ -202,8 +222,55 @@ export function CandyMatchGame({ chatId, sessionToken, partnerName, onCompletion
                   ? `${partnerName} has a candy offer waiting in another chat.`
               : 'Choose one of your candies to offer.'
 
+  const pendingSeconds = game?.pendingExpiresAt
+    ? Math.max(0, Math.ceil((new Date(game.pendingExpiresAt).getTime() - countdownNow) / 1000))
+    : 0
+  const incomingOffer = game?.incomingOffer ?? null
+  const incomingOfferSeconds = incomingOffer
+    ? Math.max(0, Math.ceil((new Date(incomingOffer.expiresAt).getTime() - countdownNow) / 1000))
+    : 0
+  const showPendingCountdown = pendingSeconds > 0
+    && Boolean(game?.waitingForPartner || game?.partnerPendingColor)
+
   return (
-    <section className="mb-3 rounded-xl border border-purple-500/30 bg-gradient-to-r from-purple-950/70 to-fuchsia-950/50 p-2.5">
+    <>
+      {showPendingCountdown && (
+        <div
+          className="fixed left-1/2 top-3 z-50 flex max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-2 rounded-full border border-purple-300/40 bg-purple-950/95 px-4 py-2 text-sm text-white shadow-xl"
+          role="status"
+          aria-live="polite"
+        >
+          <Clock3 className="h-4 w-4 shrink-0" />
+          <span>
+            {game?.partnerPendingColor
+              ? `Reply to ${partnerName} in`
+              : `Your offer expires in`}
+          </span>
+          <span className="font-mono font-bold tabular-nums">{pendingSeconds}s</span>
+        </div>
+      )}
+      {incomingOffer && incomingOfferSeconds > 0 && (
+        <div
+          className="fixed left-1/2 top-14 z-50 flex max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-3 rounded-xl border border-emerald-300/40 bg-emerald-950/95 px-4 py-3 text-sm text-white shadow-xl"
+          role="status"
+          aria-live="polite"
+        >
+          <div className="min-w-0">
+            <p className="font-semibold">{incomingOffer.partnerName} wants to swap candy with you</p>
+            <p className="text-xs text-emerald-100/80">
+              Reply in {incomingOfferSeconds}s - {incomingOffer.color} candy offered
+            </p>
+          </div>
+          <button
+            type="button"
+            className="shrink-0 rounded-lg bg-emerald-300 px-3 py-1.5 text-xs font-semibold text-emerald-950 hover:bg-emerald-200"
+            onClick={() => onOpenChat(incomingOffer.chatId)}
+          >
+            Open chat
+          </button>
+        </div>
+      )}
+      <section className="mb-3 rounded-xl border border-purple-500/30 bg-gradient-to-r from-purple-950/70 to-fuchsia-950/50 p-2.5">
       <div className="mb-2 flex items-center justify-between gap-2 px-1">
         <div className="flex items-center gap-1.5 text-xs font-semibold tracking-wide text-purple-200">
           <Candy className="h-4 w-4" />
@@ -276,6 +343,7 @@ export function CandyMatchGame({ chatId, sessionToken, partnerName, onCompletion
           </p>
         </DialogContent>
       </Dialog>
-    </section>
+      </section>
+    </>
   )
 }
