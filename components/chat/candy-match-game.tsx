@@ -14,6 +14,7 @@ type CandyRound = {
 }
 
 type CandyGameState = {
+  inventory: Record<CandyColor, number>
   rounds: CandyRound[]
   roundsPlayed: number
   matchCount: number
@@ -88,7 +89,7 @@ export function CandyMatchGame({ chatId, sessionToken, partnerName, onUnlockProg
   }, [Boolean(game), game?.waitingForPartner, loadGame])
 
   async function submitCandy(color: CandyColor) {
-    if (!game?.canPick || isSubmitting) return
+    if (!game?.canPick || game.inventory[color] < 1 || isSubmitting) return
 
     setIsSubmitting(true)
     setError(null)
@@ -155,16 +156,18 @@ export function CandyMatchGame({ chatId, sessionToken, partnerName, onUnlockProg
               key={candy.color}
               type="button"
               className="flex min-w-0 flex-col items-center gap-1 rounded-lg p-1 transition-colors hover:bg-white/5 disabled:cursor-not-allowed disabled:opacity-50"
-              aria-label={`Swap ${candy.label} candy`}
+              aria-label={`Swap ${candy.label} candy, ${game?.inventory[candy.color] ?? 0} available`}
               aria-pressed={isSelected}
-              disabled={isLoading || isSubmitting || !game?.canPick}
+              disabled={isLoading || isSubmitting || !game?.canPick || (game?.inventory[candy.color] ?? 0) < 1}
               onClick={() => void submitCandy(candy.color)}
             >
               <span className="relative flex h-10 w-10 items-center justify-center overflow-hidden rounded-full">
                 <Image src={CANDY_IMAGE_BY_COLOR[candy.color]} alt="" width={48} height={48} className="h-full w-full object-cover" />
                 {isSelected && <Check className="relative h-4 w-4 text-white drop-shadow" />}
               </span>
-              <span className="text-[9px] font-bold leading-none text-white/90">{candy.label}</span>
+              <span className="text-[9px] font-bold leading-none text-white/90">
+                {candy.label} · {game?.inventory[candy.color] ?? 0}
+              </span>
             </button>
           )
         })}

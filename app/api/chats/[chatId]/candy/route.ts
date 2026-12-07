@@ -13,7 +13,11 @@ type CandyRoundRow = {
   round_number: number
   user1_color: CandyColor | null
   user2_color: CandyColor | null
+  user1_gave_color: CandyColor | null
+  user2_gave_color: CandyColor | null
 }
+
+type CandyInventory = Record<CandyColor, number>
 
 type ChatParticipant = {
   id: string
@@ -37,6 +41,7 @@ type AuthenticatedChat = {
 type AuthResult = AuthenticatedChat | { response: NextResponse }
 
 type CandyGameState = {
+  inventory: CandyInventory
   rounds: Array<{
     roundNumber: number
     myColor: CandyColor
@@ -184,7 +189,7 @@ async function loadCandyState(
 
   const { data, error } = await adminClient
     .from('chat_candy_rounds')
-    .select('round_number, user1_color, user2_color')
+    .select('round_number, user1_color, user2_color, user1_gave_color, user2_gave_color')
     .eq('chat_id', chat.id)
     .order('round_number', { ascending: true })
 
@@ -198,8 +203,33 @@ async function loadCandyState(
   const resolvedRows = rows.filter((round) => round.user1_color !== null && round.user2_color !== null)
   const pending = rows.find((round) => round.user1_color === null || round.user2_color === null)
   const ownPendingColor = pending
-    ? (isUser1 ? pending.user1_color : pending.user2_color)
+    ? (isUser1 ? pending.user1_gave_color : pending.user2_gave_color)
     : null
+
+  const inventory: CandyInventory = { red: 1, yellow: 1, green: 1, blue: 1, purple: 1 }
+
+  for (const round of rows) {
+    const gaveColor = isUser1 ? round.user1_gave_color : round.user2_gave_color
+    if (round.user1_color === null && round.user2_color === null) {
+      if (gaveColor !== null) inventory[gaveColor] -= 1
+      continue
+    }
+
+    if (round.user1_color === null || round.user2_color === null || gaveColor === null) {
+      console.error('Resolved candy swap is missing its given color.')
+      return { state: null, error: 'Could not load candy inventory.' }
+    }
+
+    const receivedColor = isUser1 ? round.user1_color : round.user2_color
+    inventory[receivedColor] += 1
+    inventory[gaveColor] -= 1
+  }
+
+  if (Object.values(inventory).some((count) => count < 0)) {
+    console.error('Candy inventory contains a negative color count.')
+    return { state: null, error: 'Could not load candy inventory.' }
+  }
+
   const rounds = resolvedRows.map((round) => {
     const myColor = isUser1 ? round.user1_color : round.user2_color
     const partnerColor = isUser1 ? round.user2_color : round.user1_color
@@ -216,6 +246,7 @@ async function loadCandyState(
 
   return {
     state: {
+      inventory,
       rounds,
       roundsPlayed: resolvedRows.length,
       matchCount,
@@ -292,6 +323,9 @@ export async function POST(request: NextRequest, { params }: CandyRouteProps) {
     if (submitError) {
       if (submitError.code === 'P0001') {
         return NextResponse.json({ error: submitError.message }, { status: 409 })
+      }
+      if (submitError.code === '22023') {
+        return NextResponse.json({ error: submitError.message }, { status: 400 })
       }
       if (submitError.code === 'P0002') {
         return NextResponse.json({ error: 'This chat is unavailable.' }, { status: 404 })
