@@ -564,20 +564,38 @@ function cancelReply() {
          .single()
 
        if (hostData) {
-         const { data: existingHostChat } = await supabase
+         const findHostChat = () => supabase
            .from('chats')
-           .select('id')
+           .select('id, is_active')
            .eq('event_id', eventId)
-           .eq('is_active', true)
            .or(
              `and(user1_id.eq.${session.eventUserId},user2_id.eq.${hostData.id}),and(user1_id.eq.${hostData.id},user2_id.eq.${session.eventUserId})`
            )
-           .single()
+           .order('is_active', { ascending: false })
+           .order('created_at', { ascending: true })
+           .limit(1)
+           .maybeSingle()
+
+         const { data: existingHostChat, error: lookupError } = await findHostChat()
+         if (lookupError) console.error('Could not look up report host chat:', lookupError)
 
          let hostChatId = existingHostChat?.id
 
+         if (existingHostChat && !existingHostChat.is_active) {
+           const { error: reactivateError } = await supabase
+             .from('chats')
+             .update({ is_active: true })
+             .eq('id', existingHostChat.id)
+           if (reactivateError) {
+             console.error('Could not reopen report host chat:', reactivateError)
+             const { data: activeChat, error: reloadError } = await findHostChat()
+             if (reloadError) console.error('Could not reload report host chat:', reloadError)
+             hostChatId = activeChat?.is_active ? activeChat.id : null
+           }
+         }
+
          if (!hostChatId) {
-           const { data: newHostChat } = await supabase
+           const { data: newHostChat, error: createError } = await supabase
              .from('chats')
              .insert({
                event_id: eventId,
@@ -589,6 +607,13 @@ function cancelReply() {
              .single()
 
            hostChatId = newHostChat?.id || null
+           if (!hostChatId && createError?.code === '23505') {
+             const { data: raceWinner, error: raceError } = await findHostChat()
+             if (raceError) console.error('Could not reload report host chat after a concurrent create:', raceError)
+             hostChatId = raceWinner?.is_active ? raceWinner.id : null
+           } else if (createError) {
+             console.error('Could not create report host chat:', createError)
+           }
          }
 
          if (hostChatId) {

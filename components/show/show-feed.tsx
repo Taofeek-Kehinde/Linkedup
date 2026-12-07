@@ -165,9 +165,9 @@ const [chats, setChats] = useState<Chat[]>([])
     }
 
     const supabase = createClient()
-    const { data: existingChat, error: existingChatError } = await supabase
+    const findExistingChat = () => supabase
       .from('chats')
-      .select('id')
+      .select('id, is_active')
       .eq('event_id', event.id)
       .or(
         `and(user1_id.eq.${currentUser.id},user2_id.eq.${targetUser.id}),and(user1_id.eq.${targetUser.id},user2_id.eq.${currentUser.id})`
@@ -177,13 +177,38 @@ const [chats, setChats] = useState<Chat[]>([])
       .limit(1)
       .maybeSingle()
 
+    const openExistingChat = async (existingChat: { id: string; is_active: boolean | null }) => {
+      if (!existingChat.is_active) {
+        const { error: reactivateError } = await supabase
+          .from('chats')
+          .update({ is_active: true })
+          .eq('id', existingChat.id)
+
+        if (reactivateError) {
+          console.error('Could not reopen existing chat:', reactivateError)
+          const { data: activeChat, error: lookupError } = await findExistingChat()
+          if (lookupError) {
+            console.error('Could not reload chat after a reopen conflict:', lookupError)
+            return false
+          }
+          if (!activeChat?.is_active) return false
+          router.push(`/show/${event.id}/chat/${activeChat.id}`)
+          return true
+        }
+      }
+
+      router.push(`/show/${event.id}/chat/${existingChat.id}`)
+      return true
+    }
+
+    const { data: existingChat, error: existingChatError } = await findExistingChat()
+
     if (existingChatError) {
       console.error('Could not look up existing chat:', existingChatError)
       return false
     }
     if (existingChat) {
-      router.push(`/show/${event.id}/chat/${existingChat.id}`)
-      return true
+      return openExistingChat(existingChat)
     }
 
     const { data: newChat, error } = await supabase
@@ -193,12 +218,21 @@ const [chats, setChats] = useState<Chat[]>([])
         user1_id: currentUser.id,
         user2_id: targetUser.id,
       })
-      .select()
+      .select('id')
       .single()
 
     if (!error && newChat) {
       router.push(`/show/${event.id}/chat/${newChat.id}`)
       return true
+    }
+
+    if (error?.code === '23505') {
+      const { data: raceWinner, error: raceError } = await findExistingChat()
+      if (raceError) {
+        console.error('Could not reload chat after a concurrent create:', raceError)
+        return false
+      }
+      if (raceWinner) return openExistingChat(raceWinner)
     }
 
     console.error('Could not start chat from social video:', error)

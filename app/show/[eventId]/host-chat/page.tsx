@@ -108,19 +108,44 @@ export default function HostChatPage({ params }: { params: Promise<{ eventId: st
   }
 
   async function ensureChatForPair(userAId: string, userBId: string): Promise<string | null> {
-    const { data: existingChat } = await supabase
+    const findExistingChat = () => supabase
       .from('chats')
-      .select('id')
+      .select('id, is_active')
       .eq('event_id', eventId)
-      .eq('is_active', true)
       .or(
         `and(user1_id.eq.${userAId},user2_id.eq.${userBId}),and(user1_id.eq.${userBId},user2_id.eq.${userAId})`
       )
-      .single()
+      .order('is_active', { ascending: false })
+      .order('created_at', { ascending: true })
+      .limit(1)
+      .maybeSingle()
 
-    if (existingChat?.id) return existingChat.id
+    const { data: existingChat, error: existingChatError } = await findExistingChat()
+    if (existingChatError) {
+      console.error('Could not look up host chat:', existingChatError)
+      return null
+    }
 
-    const { data: newChat } = await supabase
+    if (existingChat) {
+      if (!existingChat.is_active) {
+        const { error: reactivateError } = await supabase
+          .from('chats')
+          .update({ is_active: true })
+          .eq('id', existingChat.id)
+        if (reactivateError) {
+          console.error('Could not reopen host chat:', reactivateError)
+          const { data: activeChat, error: lookupError } = await findExistingChat()
+          if (lookupError) {
+            console.error('Could not reload host chat after a reopen conflict:', lookupError)
+            return null
+          }
+          return activeChat?.is_active ? activeChat.id : null
+        }
+      }
+      return existingChat.id
+    }
+
+    const { data: newChat, error: createError } = await supabase
       .from('chats')
       .insert({
         event_id: eventId,
@@ -131,7 +156,15 @@ export default function HostChatPage({ params }: { params: Promise<{ eventId: st
       .select('id')
       .single()
 
-    return newChat?.id ?? null
+    if (newChat) return newChat.id
+    if (createError?.code === '23505') {
+      const { data: raceWinner, error: raceError } = await findExistingChat()
+      if (raceError) console.error('Could not reload host chat after a concurrent create:', raceError)
+      if (raceWinner) return raceWinner.id
+    }
+
+    console.error('Could not create host chat:', createError)
+    return null
   }
 
   async function openChatWithTarget(nextTargetUserId: string) {
