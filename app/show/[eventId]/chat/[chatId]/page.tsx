@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useState, useRef } from 'react'
-import { Clock, Mic, Video, X, Square, Send, ArrowLeft, User, Sticker, MoreVertical, Crown, LockKeyhole } from 'lucide-react'
+import { Clock, Mic, Video, X, Square, Send, ArrowLeft, Sticker, MoreVertical, Crown, LockKeyhole } from 'lucide-react'
 import type { Chat, EventUser, Message, UserSession, Event } from '@/lib/types'
 import {
   DropdownMenu,
@@ -16,6 +16,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Spinner } from '@/components/ui/spinner'
 import { CandyMatchGame } from '@/components/chat/candy-match-game'
+import { SelfieImage } from '@/components/show/user-card'
 import { SelfieCapture } from '@/components/join/selfie-capture'
 import { useCallback } from 'react'
 import EmojiPicker from 'emoji-picker-react'
@@ -55,7 +56,6 @@ export default function ChatPage() {
   const [showEmojiPicker, setShowEmojiPicker] = useState(false)
   const [selectedEmojis, setSelectedEmojis] = useState<string[]>([])
   const [isMultiSelectMode, setIsMultiSelectMode] = useState(false)
-  const [failedPartnerSelfie, setFailedPartnerSelfie] = useState(false)
   const [showReportDialog, setShowReportDialog] = useState(false)
   const [showBlockDialog, setShowBlockDialog] = useState(false)
   const [showVideoOptions, setShowVideoOptions] = useState(false)
@@ -1053,33 +1053,17 @@ mediaRecorder.onstop = async () => {
             <ArrowLeft className="h-5 w-5" />
           </Button>
 
-{(() => {
-             const selfieUrl = (partner?.selfie_url || '').trim()
-             const showFallback = failedPartnerSelfie || selfieUrl.length === 0
-             const isActive = partner?.is_active && !partner?.last_seen
-             return showFallback ? (
-               <div className="relative">
-                 <div className="w-10 h-10 rounded-full bg-secondary flex items-center justify-center">
-                   <User className="h-5 w-5 text-muted-foreground" />
-                 </div>
-                 {isActive && (
-                   <div className="absolute -bottom-0.5 -right-0.5 w-3 h-3 bg-green-500 rounded-full border-2 border-background"></div>
-                 )}
-               </div>
-             ) : (
-               <div className="relative">
-                 <img
-                   src={selfieUrl}
-                   alt={partner?.username || 'Partner'}
-                   className="w-10 h-10 rounded-full object-cover"
-                   onError={() => setFailedPartnerSelfie(true)}
-                 />
-                 {isActive && (
-                   <div className="absolute -bottom-0.5 -right-0.5 w-3 h-3 bg-green-500 rounded-full border-2 border-background"></div>
-                 )}
-               </div>
-             )
-           })()}
+          <div className="relative h-10 w-10 shrink-0">
+            <SelfieImage
+              src={partner?.selfie_url}
+              alt={partner?.username || 'Partner'}
+              className="h-10 w-10 rounded-full object-cover"
+              fallbackClassName="h-10 w-10 rounded-full bg-secondary flex items-center justify-center"
+            />
+            {partner?.is_active && !partner?.last_seen && (
+              <div className="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-background bg-green-500" />
+            )}
+          </div>
 
            <div className="flex-1 min-w-0">
              <h1 className="font-semibold text-foreground truncate">{partner?.username || 'Unknown'}</h1>
