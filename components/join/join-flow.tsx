@@ -7,19 +7,17 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Spinner } from '@/components/ui/spinner'
 import Image from 'next/image'
-import { ArrowRight, ArrowLeft, RefreshCw, UserCheck, MapPin, Copy, Check } from 'lucide-react'
+import { ArrowRight, ArrowLeft, RefreshCw, UserCheck, MapPin, Copy, Check, KeyRound, Sparkles } from 'lucide-react'
 import { getLocalSession, setLocalSession, clearLocalSession } from '@/lib/utils/session'
 import { generateEventUsernameClient } from '@/lib/utils/generate-username'
 import { generateVibeKey } from '@/lib/utils/generate-vibe-key'
 import { EventIdentityRequestError, requestEventIdentity } from '@/lib/utils/event-identity-client'
 import { SelfieCapture } from '@/components/join/selfie-capture'
-import Link from 'next/link'
 import type { Event, EventUser, UserSession } from '@/lib/types'
 
-type Step = 'code' | 'identity' | 'location' | 'selfie'
+type Step = 'welcome' | 'code' | 'identity' | 'location' | 'selfie'
 
 function getUserSession(eventUser: EventUser): UserSession {
   return {
@@ -41,7 +39,8 @@ export function JoinFlow() {
   const initialCode = searchParams.get('code') || ''
   const joinedViaQr = searchParams.get('source') === 'qr'
   
-  const [step, setStep] = useState<Step>('code')
+  const [step, setStep] = useState<Step>(initialCode ? 'code' : 'welcome')
+  const [entryIntent, setEntryIntent] = useState<'new' | 'rejoin'>('new')
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   
@@ -478,9 +477,94 @@ export function JoinFlow() {
   }
 
   // Render steps
+  if (step === 'welcome') {
+    return (
+      <main className="min-h-dvh bg-[#08020f] px-4 py-5 text-white">
+        <div
+          className="relative mx-auto flex min-h-[calc(100dvh-2.5rem)] w-full max-w-sm flex-col overflow-hidden rounded-2xl border border-white/5 px-4 pb-4 pt-3"
+          style={{
+            background:
+              'radial-gradient(ellipse at 100% 30%, rgba(119, 0, 202, .32), transparent 44%), radial-gradient(ellipse at 0% 85%, rgba(93, 0, 180, .28), transparent 45%), #10071b',
+          }}
+        >
+          <div className="relative z-10 flex justify-center">
+            <div className="flex rounded-full bg-white/50 p-1 text-sm font-semibold text-[#30253b]">
+              <button
+                type="button"
+                onClick={() => setEntryIntent('new')}
+                className={`rounded-full px-5 py-2 transition-colors ${entryIntent === 'new' ? 'bg-[#a000f5] text-white shadow-lg shadow-purple-950/40' : ''}`}
+              >
+                I am new
+              </button>
+              <button
+                type="button"
+                onClick={() => setEntryIntent('rejoin')}
+                className={`rounded-full px-5 py-2 transition-colors ${entryIntent === 'rejoin' ? 'bg-[#a000f5] text-white shadow-lg shadow-purple-950/40' : ''}`}
+              >
+                I am back
+              </button>
+            </div>
+          </div>
+
+          <div className="relative z-10 mt-6 rounded-xl border border-purple-300/10 bg-gradient-to-br from-[#4c087f]/90 to-[#260a48]/95 px-4 pb-4 pt-5 shadow-xl shadow-purple-950/30">
+            <h1 className="text-[30px] font-bold leading-tight tracking-tight">I am new</h1>
+            <p className="mt-1 text-sm text-purple-100/75">Tap to join event</p>
+            <button
+              type="button"
+              onClick={() => {
+                setEntryIntent('new')
+                setError(null)
+                setStep('code')
+              }}
+              className="mt-4 flex h-11 w-full items-center justify-between rounded-full bg-gradient-to-r from-[#bd00ff] to-[#8200ee] px-4 text-left font-semibold shadow-lg shadow-purple-950/40 transition hover:brightness-110"
+            >
+              Join Event
+              <ArrowRight className="h-4 w-4" />
+            </button>
+            <div className="mt-4 flex flex-col items-center text-center">
+              <Sparkles className="h-7 w-7 text-fuchsia-500" aria-hidden="true" />
+              <p className="mt-1 max-w-44 text-[10px] leading-relaxed text-purple-100/70">
+                Discover events, meet people,
+                <br />
+                start your journey
+              </p>
+            </div>
+          </div>
+
+          <div className="my-4 flex items-center gap-3 text-xs text-white/40" aria-hidden="true">
+            <span className="h-px flex-1 bg-white/15" />
+            or
+            <span className="h-px flex-1 bg-white/15" />
+          </div>
+
+          <div className="relative z-10 rounded-xl border border-white/5 bg-[#0b0611]/95 px-4 pb-5 pt-5">
+            <h2 className="text-[30px] font-bold leading-tight tracking-tight">I am back</h2>
+            <p className="mt-1 text-sm text-purple-100/75">Continue with my vibe key</p>
+            <button
+              type="button"
+              onClick={() => {
+                setEntryIntent('rejoin')
+                setError(null)
+                setStep('code')
+              }}
+              className="mt-4 flex h-11 w-full items-center gap-2 rounded-full border border-purple-500/80 px-4 font-semibold text-fuchsia-500 transition hover:bg-purple-500/10"
+            >
+              <KeyRound className="h-4 w-4" />
+              Continue
+            </button>
+          </div>
+
+          <p className="relative z-10 mt-auto pt-5 text-center text-[9px] text-white/70">
+            By continuing you agree to the Terms · Privacy Policy
+          </p>
+        </div>
+      </main>
+    )
+  }
+
   if (step === 'code') {
     return (
-      <main className="min-h-dvh flex flex-col items-center justify-center p-4">
+      <main className="min-h-dvh flex flex-col items-center justify-center bg-[#08020f] p-4">
         <div className="w-full max-w-md space-y-6">
           {/* Logo */}
           <div className="flex flex-col items-center gap-2">
@@ -530,12 +614,14 @@ export function JoinFlow() {
           </Card>
 
           <div className="text-center">
-            <Link href="/">
-              <Button variant="ghost" className="text-muted-foreground">
-                <ArrowLeft className="mr-2 h-4 w-4" />
-                Back
-              </Button>
-            </Link>
+            <Button
+              variant="ghost"
+              className="text-muted-foreground"
+              onClick={() => initialCode ? router.push('/') : setStep('welcome')}
+            >
+              <ArrowLeft className="mr-2 h-4 w-4" />
+              Back
+            </Button>
           </div>
         </div>
       </main>
@@ -544,140 +630,143 @@ export function JoinFlow() {
 
   if (step === 'identity') {
     return (
-      <main className="min-h-dvh flex flex-col items-center justify-center p-4">
-        <div className="w-full max-w-md space-y-6">
-          {/* Event Info */}
-          <div className="text-center space-y-1">
-            <p className="text-sm text-muted-foreground">Joining</p>
-            <h1 className="text-2xl font-bold text-foreground">{event?.show_name}</h1>
-            <p className="text-sm font-mono text-primary">{event?.event_code}</p>
+      <main className="min-h-dvh bg-[#08020f] px-4 py-2 text-white">
+        <div className="mx-auto w-full max-w-md space-y-2.5">
+          <div className="space-y-1 text-center">
+            <p className="text-xs text-white/60">Joining</p>
+            <h1 className="text-xl font-bold">{event?.show_name}</h1>
+            <p className="font-mono text-xs text-fuchsia-500">{event?.event_code}</p>
             {event?.location && (
-              <p className="flex items-center justify-center gap-1.5 pt-1 text-sm text-muted-foreground">
-                <MapPin className="h-4 w-4 shrink-0" />
+              <p className="flex items-center justify-center gap-1.5 text-xs text-white/60">
+                <MapPin className="h-3.5 w-3.5 shrink-0" />
                 <span>{event.location}</span>
               </p>
             )}
           </div>
 
-          {/* Identity Card */}
-          <Card className="border-border/50 bg-card/50 backdrop-blur-sm">
-            <CardHeader>
-              <CardTitle className="text-foreground">Your Identity</CardTitle>
-              <CardDescription>
-                Already joined? Enter the event code and your Vibe Key to resume your profile on any device.
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <Tabs defaultValue="rejoin" onValueChange={() => setError(null)}>
-                <TabsList className="grid w-full grid-cols-2 mb-4">
-                  <TabsTrigger value="new">New User</TabsTrigger>
-                  <TabsTrigger value="rejoin">Rejoin</TabsTrigger>
-                </TabsList>
+          <div className="flex justify-center">
+            <div className="flex rounded-full bg-[#211b27] p-1 text-sm font-medium">
+              <button
+                type="button"
+                onClick={() => setEntryIntent('new')}
+                aria-pressed={entryIntent === 'new'}
+                className={`rounded-full px-6 py-2 transition-colors ${entryIntent === 'new' ? 'bg-[#a000f5] text-white' : 'text-white/60'}`}
+              >
+                I am new
+              </button>
+              <button
+                type="button"
+                onClick={() => setEntryIntent('rejoin')}
+                aria-pressed={entryIntent === 'rejoin'}
+                className={`rounded-full px-6 py-2 transition-colors ${entryIntent === 'rejoin' ? 'bg-[#a000f5] text-white' : 'text-white/60'}`}
+              >
+                I am back
+              </button>
+            </div>
+          </div>
 
-                <TabsContent value="new" className="space-y-4">
-                  <div className="p-3 rounded-lg bg-accent/10 border border-accent/20">
-                    <p className="text-sm text-muted-foreground">
-                      Only create a new profile if this is your first time at this event. Creating another profile will not reconnect you to your existing one.
-                    </p>
-                  </div>
+          {entryIntent === 'new' ? (
+            <section className="rounded-2xl border border-purple-300/10 bg-gradient-to-br from-[#4c087f]/90 to-[#260a48]/95 p-3.5 shadow-xl shadow-purple-950/20">
+            <h2 className="text-2xl font-bold tracking-tight">I am new</h2>
+            <p className="text-sm text-purple-100/75">Tap to join event</p>
 
-                  {/* Generated Identity */}
-                  <div className="p-4 rounded-xl bg-secondary/50 border border-border/50 space-y-3">
-                    <div className="flex items-center justify-between">
-                      <Label className="text-muted-foreground">Username</Label>
-                      <span className="font-semibold text-foreground">{username}</span>
-                    </div>
-                    <div className="flex items-center justify-between">
-                      <div>
-                        <Label className="text-muted-foreground">Vibe Key</Label>
-                        <span className="block font-mono text-primary font-semibold">{vibeKey}</span>
-                      </div>
-                      <Button type="button" variant="ghost" size="sm" onClick={copyRejoinDetails}>
-                        {rejoinDetailsCopied ? <Check className="mr-2 h-4 w-4" /> : <Copy className="mr-2 h-4 w-4" />}
-                        {rejoinDetailsCopied ? 'Copied' : 'Copy details'}
-                      </Button>
-                    </div>
+            <details className="mt-2 rounded-xl border border-white/10 bg-black/15 p-2.5">
+              <summary className="cursor-pointer text-xs font-medium text-purple-100">
+                View identity and save instructions
+              </summary>
+              <div className="mt-2">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="text-xs text-purple-100/65">Your username</p>
+                    <p className="truncate text-sm font-semibold">{username}</p>
                   </div>
-                  
-                  <Button 
-                    variant="outline" 
-                    className="w-full"
-                    onClick={regenerateIdentity}
-                  >
-                    <RefreshCw className="mr-2 h-4 w-4" />
-                    Generate New Identity
+                  <Button type="button" variant="ghost" size="sm" onClick={regenerateIdentity} className="shrink-0 text-purple-100 hover:bg-white/10 hover:text-white">
+                    <RefreshCw className="mr-1.5 h-3.5 w-3.5" />
+                    Regenerate
                   </Button>
-
-                  <div className="p-3 rounded-lg bg-accent/10 border border-accent/20">
-                    <p className="text-xs text-muted-foreground">
-                      <strong className="text-accent">Your browser saves this profile after you join.</strong>
-                      <br />
-                      Keep your event code and Vibe Key to rejoin from another device. Your username is a helpful reference.
-                    </p>
+                </div>
+                <div className="mt-2 flex items-center justify-between gap-3">
+                  <div>
+                    <p className="text-xs text-purple-100/65">Your Vibe Key</p>
+                    <p className="font-mono text-sm font-semibold text-fuchsia-300">{vibeKey}</p>
                   </div>
-
-                  {error && (
-                    <p className="text-sm text-destructive text-center">{error}</p>
-                  )}
-
-                  <Button onClick={proceedToLocation} className="w-full" disabled={isLoading}>
-                    {isLoading ? (
-                      <Spinner className="mr-2" />
-                    ) : (
-                      <ArrowRight className="mr-2 h-4 w-4" />
-                    )}
-                    Continue
+                  <Button type="button" variant="ghost" size="sm" onClick={copyRejoinDetails} className="shrink-0 text-purple-100 hover:bg-white/10 hover:text-white">
+                    {rejoinDetailsCopied ? <Check className="mr-1.5 h-4 w-4" /> : <Copy className="mr-1.5 h-4 w-4" />}
+                    {rejoinDetailsCopied ? 'Copied' : 'Copy details'}
                   </Button>
-                </TabsContent>
-
-                <TabsContent value="rejoin" className="space-y-4">
-                  <form onSubmit={handleRejoin} className="space-y-4">
-                    <div className="space-y-2">
-                      <Label htmlFor="rejoin-vibe">Vibe Key</Label>
-                      <Input
-                        id="rejoin-vibe"
-                        placeholder="Enter your Vibe Key"
-                        value={rejoinVibeKey}
-                        onChange={(e) => {
-                          setRejoinVibeKey(e.target.value.toUpperCase())
-                          setVibeKeyAmbiguous(false)
-                          setRejoinUsername('')
-                        }}
-                        className="font-mono uppercase bg-input"
-                        maxLength={10}
-                      />
-                    </div>
-                    {vibeKeyAmbiguous && (
-                      <div className="space-y-2">
-                        <Label htmlFor="rejoin-username">Username (to distinguish matching profiles)</Label>
-                        <Input
-                          id="rejoin-username"
-                          placeholder="Your previous username"
-                          value={rejoinUsername}
-                          onChange={(e) => setRejoinUsername(e.target.value)}
-                          className="bg-input"
-                          required
-                        />
-                      </div>
-                    )}
-
-                    {error && (
-                      <p className="text-sm text-destructive text-center">{error}</p>
-                    )}
-
-                    <Button type="submit" className="w-full" disabled={isLoading}>
-                      {isLoading ? (
-                        <Spinner className="mr-2" />
-                      ) : (
-                        <UserCheck className="mr-2 h-4 w-4" />
-                      )}
-                      Rejoin Event
-                    </Button>
-                  </form>
-                </TabsContent>
-              </Tabs>
-            </CardContent>
-          </Card>
+                </div>
+                <p className="mt-2 text-xs leading-relaxed text-purple-100/65">
+                  Keep your event code and Vibe Key to rejoin on another device. Your browser saves this profile after you join.
+                </p>
+              </div>
+            </details>
+            {error && (
+              <p className="mt-2 text-center text-sm text-red-200">{error}</p>
+            )}
+            <Button
+              onClick={() => {
+                setEntryIntent('new')
+                proceedToLocation()
+              }}
+              className="mt-2.5 h-9 w-full rounded-full bg-gradient-to-r from-[#bd00ff] to-[#8200ee] text-base font-semibold text-white hover:brightness-110"
+              disabled={isLoading}
+            >
+              {isLoading ? <Spinner className="mr-2" /> : null}
+              Join Event
+              {!isLoading && <ArrowRight className="ml-auto h-4 w-4" />}
+            </Button>
+            </section>
+          ) : (
+            <section className="rounded-2xl border border-white/10 bg-[#0b0611] p-3.5">
+            <h2 className="text-2xl font-bold tracking-tight">I am back</h2>
+            <p className="text-sm text-purple-100/75">Continue with my vibe key</p>
+            <form
+              onSubmit={(formEvent) => {
+                setEntryIntent('rejoin')
+                handleRejoin(formEvent)
+              }}
+              className="mt-2 space-y-2"
+            >
+              <div className="space-y-1.5">
+                <Label htmlFor="rejoin-vibe" className="text-xs font-medium text-white">Vibe Key</Label>
+                <Input
+                  id="rejoin-vibe"
+                  placeholder="ENTER YOUR VIBE KEY"
+                  value={rejoinVibeKey}
+                  onChange={(e) => {
+                    setRejoinVibeKey(e.target.value.toUpperCase())
+                    setVibeKeyAmbiguous(false)
+                    setRejoinUsername('')
+                  }}
+                  className="h-8 rounded-xl border-white/10 bg-[#100c15] font-mono uppercase placeholder:text-white/40"
+                  maxLength={10}
+                />
+              </div>
+              {vibeKeyAmbiguous && (
+                <div className="space-y-1.5">
+                  <Label htmlFor="rejoin-username" className="text-xs font-medium text-white">
+                    Username (to distinguish matching profiles)
+                  </Label>
+                  <Input
+                    id="rejoin-username"
+                    placeholder="Your previous username"
+                    value={rejoinUsername}
+                    onChange={(e) => setRejoinUsername(e.target.value)}
+                    className="h-8 rounded-xl border-white/10 bg-[#100c15]"
+                    required
+                  />
+                </div>
+              )}
+              {error && (
+                <p className="text-center text-sm text-red-300">{error}</p>
+              )}
+              <Button type="submit" className="h-9 w-full rounded-xl bg-[#8700c9] text-white hover:bg-[#9d00e8]" disabled={isLoading}>
+                {isLoading ? <Spinner className="mr-2" /> : <UserCheck className="mr-2 h-4 w-4" />}
+                Rejoin Event
+              </Button>
+            </form>
+            </section>
+          )}
 
           <div className="text-center">
             <Button variant="ghost" className="text-muted-foreground" onClick={() => setStep('code')}>
