@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Check, Candy, LockKeyhole } from 'lucide-react'
 import Image from 'next/image'
 import {
@@ -17,6 +17,7 @@ type CandyGameState = {
   reservedColors: CandyColor[]
   pendingColor: CandyColor | null
   partnerPendingColor: CandyColor | null
+  pendingExpiresAt: string | null
   pendingElsewhere: boolean
   partnerPendingElsewhere: boolean
   waitingForPartner: boolean
@@ -47,7 +48,26 @@ export function CandyMatchGame({ chatId, sessionToken, partnerName, onCompletion
   const [isLoading, setIsLoading] = useState(true)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [repeatSwapPromptOpen, setRepeatSwapPromptOpen] = useState(false)
+  const [notice, setNotice] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const previousGameRef = useRef<CandyGameState | null>(null)
+  const noticeTimeoutRef = useRef<number | null>(null)
+
+  const notifyCandySwap = useCallback((message: string) => {
+    setNotice(message)
+    if (noticeTimeoutRef.current !== null) {
+      window.clearTimeout(noticeTimeoutRef.current)
+    }
+    noticeTimeoutRef.current = window.setTimeout(() => setNotice(null), 6000)
+
+    if ('Notification' in window && Notification.permission === 'granted') {
+      new Notification('Candy swap', {
+        body: message,
+        icon: '/logo.png',
+        tag: `candy-${chatId}`,
+      })
+    }
+  }, [chatId])
 
   const loadGame = useCallback(async () => {
     try {
@@ -57,6 +77,21 @@ export function CandyMatchGame({ chatId, sessionToken, partnerName, onCompletion
       })
       const result = await response.json() as CandyGameState & { error?: string }
       if (!response.ok) throw new Error(result.error || 'Could not load candy swaps.')
+      const previousGame = previousGameRef.current
+      if (
+        result.partnerPendingColor
+        && (!previousGame?.partnerPendingColor || previousGame.pendingExpiresAt !== result.pendingExpiresAt)
+      ) {
+        notifyCandySwap(`${partnerName} offered ${result.partnerPendingColor}. Reply within 10 seconds.`)
+      } else if (previousGame?.partnerPendingColor && !result.partnerPendingColor && !result.hasSwappedWithPartner) {
+        notifyCandySwap(`${partnerName}'s candy offer expired. You can try again or swap with someone else.`)
+      }
+      if (previousGame?.waitingForPartner && !result.waitingForPartner) {
+        notifyCandySwap(result.hasSwappedWithPartner
+          ? `${partnerName} accepted your candy offer.`
+          : `Your candy offer to ${partnerName} expired. You can try again or swap with someone else.`)
+      }
+      previousGameRef.current = result
       setGame(result)
       onCompletionChange?.(result.gameComplete)
       setError(null)
@@ -65,7 +100,7 @@ export function CandyMatchGame({ chatId, sessionToken, partnerName, onCompletion
     } finally {
       setIsLoading(false)
     }
-  }, [chatId, onCompletionChange, sessionToken])
+  }, [chatId, notifyCandySwap, onCompletionChange, partnerName, sessionToken])
 
   useEffect(() => {
     void loadGame()
@@ -79,6 +114,20 @@ export function CandyMatchGame({ chatId, sessionToken, partnerName, onCompletion
     }, game.waitingForPartner || game.partnerPendingColor ? 2000 : 5000)
     return () => window.clearInterval(intervalId)
   }, [Boolean(game), game?.waitingForPartner, game?.partnerPendingColor, loadGame])
+
+  useEffect(() => {
+    if (!game?.pendingExpiresAt || (!game.waitingForPartner && !game.partnerPendingColor)) return
+
+    const timeoutId = window.setTimeout(
+      () => void loadGame(),
+      Math.max(0, new Date(game.pendingExpiresAt).getTime() - Date.now()) + 50,
+    )
+    return () => window.clearTimeout(timeoutId)
+  }, [game?.pendingExpiresAt, game?.waitingForPartner, game?.partnerPendingColor, loadGame])
+
+  useEffect(() => () => {
+    if (noticeTimeoutRef.current !== null) window.clearTimeout(noticeTimeoutRef.current)
+  }, [])
 
   async function submitCandy(color: CandyColor) {
     if (!game || isSubmitting) return
@@ -107,8 +156,12 @@ export function CandyMatchGame({ chatId, sessionToken, partnerName, onCompletion
         }
         throw new Error(result.error || 'Could not submit your candy offer.')
       }
+      previousGameRef.current = result
       setGame(result)
       onCompletionChange?.(result.gameComplete)
+      notifyCandySwap(result.waitingForPartner
+        ? `You offered ${color}. ${partnerName} has 10 seconds to reply.`
+        : `${partnerName} accepted your candy offer.`)
     } catch (submitError) {
       setError(submitError instanceof Error ? submitError.message : 'Could not submit your candy offer.')
     } finally {
@@ -201,6 +254,7 @@ export function CandyMatchGame({ chatId, sessionToken, partnerName, onCompletion
           ? 'DUMP + SHOP unlocked'
           : 'Get all five candies the same color to unlock DUMP + SHOP'}
       </p>
+      {notice && <p className="mt-2 text-center text-xs text-emerald-200" role="status">{notice}</p>}
       {error && <p className="mt-2 text-center text-xs text-red-300" role="alert">{error}</p>}
       {!isLoading && !game && (
         <button

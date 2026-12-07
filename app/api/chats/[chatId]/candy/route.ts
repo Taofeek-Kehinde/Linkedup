@@ -11,6 +11,7 @@ type CandyColor = (typeof CANDY_COLORS)[number]
 
 type CandyRoundRow = {
   round_number: number
+  created_at: string
   user1_color: CandyColor | null
   user2_color: CandyColor | null
   user1_gave_color: CandyColor | null
@@ -43,6 +44,7 @@ type CandyGameState = {
   reservedColors: CandyColor[]
   pendingColor: CandyColor | null
   partnerPendingColor: CandyColor | null
+  pendingExpiresAt: string | null
   pendingElsewhere: boolean
   partnerPendingElsewhere: boolean
   waitingForPartner: boolean
@@ -182,7 +184,7 @@ async function loadCandyState(
 
   const { data, error } = await adminClient
     .from('chat_candy_rounds')
-    .select('round_number, user1_color, user2_color, user1_gave_color, user2_gave_color')
+    .select('round_number, created_at, user1_color, user2_color, user1_gave_color, user2_gave_color')
     .eq('chat_id', chat.id)
     .order('round_number', { ascending: true })
 
@@ -206,6 +208,9 @@ async function loadCandyState(
   const partnerPendingColor = pending
     ? (isUser1 ? pending.user2_gave_color : pending.user1_gave_color)
     : null
+  const pendingExpiresAt = pending
+    ? new Date(new Date(pending.created_at).getTime() + 10_000).toISOString()
+    : null
 
   const hasSwappedWithPartner = progress.partnerIds.includes(partnerId)
   const waitingForPartner = ownPendingColor !== null
@@ -218,6 +223,7 @@ async function loadCandyState(
       reservedColors: progress.reservedColors,
       pendingColor: ownPendingColor,
       partnerPendingColor,
+      pendingExpiresAt,
       pendingElsewhere,
       partnerPendingElsewhere,
       waitingForPartner,

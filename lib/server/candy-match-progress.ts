@@ -46,6 +46,17 @@ export async function getCandyInventoryProgress(
   adminClient: AdminClient,
   participantId: string,
 ): Promise<CandyInventoryProgress> {
+  const { error: expiryError } = await adminClient.rpc('expire_event_candy_offers', {
+    p_participant_id: participantId,
+  })
+
+  if (expiryError) {
+    console.error('Candy offer expiry failed:', expiryError)
+    return emptyProgress(expiryError.code === '42883' || expiryError.code === 'PGRST202'
+      ? 'Candy offer timeout setup is incomplete. Apply scripts/037_expire_candy_offers.sql in Supabase.'
+      : 'Could not expire pending candy offers.')
+  }
+
   const { data: inventoryRow, error: inventoryError } = await adminClient
     .from('event_candy_inventories')
     .select('red_count, purple_count, blue_count, green_count, yellow_count')
