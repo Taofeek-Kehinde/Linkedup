@@ -132,7 +132,7 @@ export function CandyMatchGame({ chatId, sessionToken, partnerName, onUnlockProg
         : latestRound
           ? latestRound.matched
             ? `Match! You both chose ${latestRound.myColor}.`
-            : `No match this round: ${latestRound.myColor} and ${latestRound.partnerColor}.`
+            : `Swapped candies — you got ${latestRound.myColor}, ${partnerName} got ${latestRound.partnerColor}.`
           : 'Tap a candy to swap.'
 
   return (
@@ -177,7 +177,7 @@ export function CandyMatchGame({ chatId, sessionToken, partnerName, onUnlockProg
               key={round.roundNumber}
               className={`flex h-8 items-center justify-center rounded-full border px-1 ${round.matched ? 'border-emerald-400/60 bg-emerald-500/10' : 'border-white/10 bg-black/20'}`}
               role="img"
-              aria-label={`Round ${round.roundNumber}: ${round.matched ? `matched ${round.myColor}` : `${round.myColor} and ${round.partnerColor} did not match`}`}
+              aria-label={`Round ${round.roundNumber}: ${round.matched ? `matched ${round.myColor}` : `swapped; you got ${round.myColor} and your partner got ${round.partnerColor}`}`}
             >
               {[round.myColor, round.partnerColor].map((color, index) => {
                 return (
