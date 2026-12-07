@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createAdminClient } from '@/lib/supabase/admin'
-import { getCandySwapProgress } from '@/lib/server/candy-match-progress'
+import { getCandyInventoryProgress } from '@/lib/server/candy-match-progress'
 
 export const dynamic = 'force-dynamic'
 
@@ -8,8 +8,6 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{
 const CANDY_COLORS = ['red', 'yellow', 'green', 'blue', 'purple'] as const
 
 type CandyColor = (typeof CANDY_COLORS)[number]
-
-const INITIAL_INVENTORY: CandyColor[] = ['red', 'purple', 'blue', 'green', 'yellow']
 
 type CandyRoundRow = {
   round_number: number
@@ -42,10 +40,11 @@ type AuthResult = AuthenticatedChat | { response: NextResponse }
 
 type CandyGameState = {
   inventory: CandyColor[]
-  swapCount: number
-  partnerSwapCount: number
+  reservedColors: CandyColor[]
   pendingColor: CandyColor | null
   partnerPendingColor: CandyColor | null
+  pendingElsewhere: boolean
+  partnerPendingElsewhere: boolean
   waitingForPartner: boolean
   hasSwappedWithPartner: boolean
   gameComplete: boolean
@@ -163,22 +162,22 @@ async function loadCandyState(
   participant: ChatParticipant,
 ): Promise<{ state: CandyGameState | null; error: string | null }> {
   const partnerId = chat.user1_id === participant.id ? chat.user2_id : chat.user1_id
-  const { count: swapCount, partnerIds, error: progressError } = await getCandySwapProgress(
+  const progress = await getCandyInventoryProgress(
     adminClient,
     participant.id,
   )
 
-  if (swapCount === null) {
-    return { state: null, error: progressError }
+  if (!progress.inventory || progress.complete === null) {
+    return { state: null, error: progress.error }
   }
 
-  const { count: partnerSwapCount, error: partnerProgressError } = await getCandySwapProgress(
+  const partnerProgress = await getCandyInventoryProgress(
     adminClient,
     partnerId,
   )
 
-  if (partnerSwapCount === null) {
-    return { state: null, error: partnerProgressError }
+  if (!partnerProgress.inventory || partnerProgress.complete === null) {
+    return { state: null, error: partnerProgress.error }
   }
 
   const { data, error } = await adminClient
@@ -208,43 +207,30 @@ async function loadCandyState(
     ? (isUser1 ? pending.user2_gave_color : pending.user1_gave_color)
     : null
 
-  const inventory: CandyColor[] = [...INITIAL_INVENTORY]
-
-  for (const round of rows) {
-    if (round.user1_color === null && round.user2_color === null) continue
-
-    const gaveColor = isUser1 ? round.user1_gave_color : round.user2_gave_color
-    if (round.user1_color === null || round.user2_color === null || gaveColor === null) {
-      console.error('Resolved candy swap is missing its given color.')
-      return { state: null, error: 'Could not load candy inventory.' }
-    }
-
-    const receivedColor = isUser1 ? round.user1_color : round.user2_color
-    const gaveIndex = inventory.indexOf(gaveColor)
-    if (gaveIndex === -1) {
-      console.error('Candy swap history gives a color the participant does not own.')
-      return { state: null, error: 'Could not load candy inventory.' }
-    }
-    inventory[gaveIndex] = receivedColor
-  }
-
-  const hasSwappedWithPartner = partnerIds.includes(partnerId)
-  const gameComplete = swapCount >= 5
+  const hasSwappedWithPartner = progress.partnerIds.includes(partnerId)
   const waitingForPartner = ownPendingColor !== null
+  const pendingElsewhere = progress.pendingChatIds.some((pendingChatId) => pendingChatId !== chat.id)
+  const partnerPendingElsewhere = partnerProgress.pendingChatIds.some((pendingChatId) => pendingChatId !== chat.id)
 
   return {
     state: {
-      inventory,
-      swapCount,
-      partnerSwapCount,
+      inventory: progress.inventory,
+      reservedColors: progress.reservedColors,
       pendingColor: ownPendingColor,
       partnerPendingColor,
+      pendingElsewhere,
+      partnerPendingElsewhere,
       waitingForPartner,
       hasSwappedWithPartner,
-      gameComplete,
-      partnerComplete: partnerSwapCount >= 5,
-      canPick: !gameComplete && !waitingForPartner && !hasSwappedWithPartner && partnerSwapCount < 5,
-      featuresUnlocked: swapCount >= 5,
+      gameComplete: progress.complete,
+      partnerComplete: partnerProgress.complete,
+      canPick: !progress.complete
+        && !partnerProgress.complete
+        && !waitingForPartner
+        && !hasSwappedWithPartner
+        && !pendingElsewhere
+        && !partnerPendingElsewhere,
+      featuresUnlocked: progress.complete,
     },
     error: null,
   }
@@ -290,14 +276,14 @@ export async function POST(request: NextRequest, { params }: CandyRouteProps) {
       return NextResponse.json({ error: 'Choose a valid candy color.' }, { status: 400 })
     }
 
-    const { count: swapCount, error: progressError } = await getCandySwapProgress(
+    const progress = await getCandyInventoryProgress(
       auth.adminClient,
       auth.participant.id,
     )
-    if (swapCount === null) {
-      return NextResponse.json({ error: progressError }, { status: 500 })
+    if (progress.complete === null) {
+      return NextResponse.json({ error: progress.error }, { status: 500 })
     }
-    if (swapCount >= 5) {
+    if (progress.complete) {
       return NextResponse.json({ error: 'Your candy game is complete.' }, { status: 409 })
     }
 

@@ -97,6 +97,23 @@ EXECUTE FUNCTION public.enforce_candy_swap_rules();
 
 REVOKE ALL ON FUNCTION public.enforce_candy_swap_rules() FROM PUBLIC, anon, authenticated;
 
+DELETE FROM public.chat_candy_rounds AS pending
+USING public.chats AS pending_chat
+WHERE pending.chat_id = pending_chat.id
+  AND (pending.user1_color IS NULL OR pending.user2_color IS NULL)
+  AND EXISTS (
+    SELECT 1
+    FROM public.chat_candy_rounds AS completed
+    JOIN public.chats AS completed_chat ON completed_chat.id = completed.chat_id
+    WHERE completed_chat.event_id = pending_chat.event_id
+      AND (
+        (completed_chat.user1_id = pending_chat.user1_id AND completed_chat.user2_id = pending_chat.user2_id)
+        OR (completed_chat.user1_id = pending_chat.user2_id AND completed_chat.user2_id = pending_chat.user1_id)
+      )
+      AND completed.user1_color IS NOT NULL
+      AND completed.user2_color IS NOT NULL
+  );
+
 WITH completed_partners AS (
   SELECT chats.user1_id AS participant_id, chats.user2_id AS partner_id
   FROM public.chat_candy_rounds AS rounds

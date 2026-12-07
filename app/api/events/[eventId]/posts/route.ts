@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { NextRequest, NextResponse } from 'next/server'
 import { createAdminClient } from '@/lib/supabase/admin'
-import { getCandySwapProgress } from '@/lib/server/candy-match-progress'
+import { getCandyInventoryProgress } from '@/lib/server/candy-match-progress'
 
 export const dynamic = 'force-dynamic'
 
@@ -113,9 +113,9 @@ async function authenticateEventParticipant(
 }
 
 async function getFeatureAccess(adminClient: ReturnType<typeof createAdminClient>, participantId: string) {
-  const { count, error } = await getCandySwapProgress(adminClient, participantId)
-  if (count === null) return { count: null, error }
-  return { count, error: null }
+  const { complete, error } = await getCandyInventoryProgress(adminClient, participantId)
+  if (complete === null) return { complete: null, error }
+  return { complete, error: null }
 }
 
 export async function GET(request: NextRequest, { params }: EventPostsRouteProps) {
@@ -129,12 +129,18 @@ export async function GET(request: NextRequest, { params }: EventPostsRouteProps
       return NextResponse.json({ error: 'Choose DUMP or SHOP.' }, { status: 400 })
     }
 
-    const { count: swapCount, error: progressError } = await getFeatureAccess(
+    const { complete, error: progressError } = await getFeatureAccess(
       auth.adminClient,
       auth.participant.id,
     )
-    if (swapCount === null) {
+    if (complete === null) {
       return NextResponse.json({ error: progressError }, { status: 500 })
+    }
+    if (!complete) {
+      return NextResponse.json({
+        error: 'Get all five candies the same color to unlock DUMP and SHOP.',
+        featuresUnlocked: false,
+      }, { status: 403 })
     }
 
     const { data: blockedRelations, error: blockError } = await auth.adminClient
@@ -233,11 +239,7 @@ export async function GET(request: NextRequest, { params }: EventPostsRouteProps
       })
     }
 
-    return NextResponse.json({
-      posts,
-      swapCount,
-      featuresUnlocked: swapCount >= 5,
-    }, {
+    return NextResponse.json({ posts, featuresUnlocked: true }, {
       headers: { 'Cache-Control': 'private, no-store, max-age=0' },
     })
   } catch (error) {
@@ -252,17 +254,16 @@ export async function POST(request: NextRequest, { params }: EventPostsRouteProp
     const auth = await authenticateEventParticipant(request, eventId)
     if ('response' in auth) return auth.response
 
-    const { count: swapCount, error: progressError } = await getFeatureAccess(
+    const { complete, error: progressError } = await getFeatureAccess(
       auth.adminClient,
       auth.participant.id,
     )
-    if (swapCount === null) {
+    if (complete === null) {
       return NextResponse.json({ error: progressError }, { status: 500 })
     }
-    if (swapCount < 5) {
+    if (!complete) {
       return NextResponse.json({
-        error: `Swap with ${5 - swapCount} more different people to unlock DUMP and SHOP.`,
-        swapCount,
+        error: 'Get all five candies the same color to unlock DUMP and SHOP.',
         featuresUnlocked: false,
       }, { status: 403 })
     }
@@ -345,7 +346,7 @@ export async function POST(request: NextRequest, { params }: EventPostsRouteProp
       return NextResponse.json({ error: 'Could not publish your video.' }, { status: 500 })
     }
 
-    return NextResponse.json({ id, postType, swapCount, featuresUnlocked: true }, { status: 201 })
+    return NextResponse.json({ id, postType, featuresUnlocked: true }, { status: 201 })
   } catch (error) {
     console.error('Event video post creation failed:', error)
     return NextResponse.json({ error: 'Could not publish your video.' }, { status: 500 })
