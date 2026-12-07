@@ -60,7 +60,7 @@ export default function ChatPage() {
   const [showBlockDialog, setShowBlockDialog] = useState(false)
   const [showVideoOptions, setShowVideoOptions] = useState(false)
   const [postCaptureType, setPostCaptureType] = useState<'dump' | 'shop' | null>(null)
-  const [globalCandyMatchCount, setGlobalCandyMatchCount] = useState(0)
+  const [globalCandySwapCount, setGlobalCandySwapCount] = useState(0)
   const [isPublishingPost, setIsPublishingPost] = useState(false)
   const [postError, setPostError] = useState<string | null>(null)
   const [postNotice, setPostNotice] = useState<string | null>(null)
@@ -947,14 +947,14 @@ mediaRecorder.onstop = async () => {
             <Button
               variant="outline"
               className="w-full justify-start"
-              disabled={globalCandyMatchCount < 6}
+              disabled={globalCandySwapCount < 5}
               onClick={() => {
                 setShowVideoOptions(false)
                 setPostError(null)
                 setPostCaptureType('dump')
               }}
             >
-              {globalCandyMatchCount < 6
+              {globalCandySwapCount < 5
                 ? <LockKeyhole className="mr-2 h-4 w-4" />
                 : <Video className="mr-2 h-4 w-4" />}
               DUMP video · 3s selfie or 9s back camera
@@ -962,21 +962,21 @@ mediaRecorder.onstop = async () => {
             <Button
               variant="outline"
               className="w-full justify-start"
-              disabled={globalCandyMatchCount < 6}
+              disabled={globalCandySwapCount < 5}
               onClick={() => {
                 setShowVideoOptions(false)
                 setPostError(null)
                 setPostCaptureType('shop')
               }}
             >
-              {globalCandyMatchCount < 6
+              {globalCandySwapCount < 5
                 ? <LockKeyhole className="mr-2 h-4 w-4" />
                 : <Video className="mr-2 h-4 w-4" />}
               SHOP video · 9s back camera only
             </Button>
-            {globalCandyMatchCount < 6 && (
+            {globalCandySwapCount < 5 && (
               <p className="text-center text-xs text-muted-foreground">
-                Match {6 - globalCandyMatchCount} more candies across your chats to unlock DUMP and SHOP.
+                Swap with {5 - globalCandySwapCount} more different people to unlock DUMP and SHOP.
               </p>
             )}
           </div>
@@ -1220,15 +1220,15 @@ mediaRecorder.onstop = async () => {
 
       {/* Input */}
       <div className="sticky bottom-0 bg-background border-t border-border/50 p-4">
-        {session && partner && chat && globalCandyMatchCount < 6 && (
+        {session && partner && chat && globalCandySwapCount < 5 && (
           <CandyMatchGame
             chatId={chat.id}
             sessionToken={session.sessionToken}
             partnerName={partner.username}
-            onUnlockProgressChange={setGlobalCandyMatchCount}
+            onUnlockProgressChange={setGlobalCandySwapCount}
           />
         )}
-        {globalCandyMatchCount >= 6 && (
+        {globalCandySwapCount >= 5 && (
           <p className="mb-3 text-center text-xs text-emerald-400" role="status">
             Candy game complete. DUMP and SHOP are available whenever you want to record.
           </p>

@@ -37,7 +37,7 @@ export function SocialVideoFeed({
   onClose,
 }: SocialVideoFeedProps) {
   const [posts, setPosts] = useState<SocialVideoPost[]>([])
-  const [globalMatchCount, setGlobalMatchCount] = useState(0)
+  const [swapCount, setSwapCount] = useState(0)
   const [isLoading, setIsLoading] = useState(true)
   const [passingId, setPassingId] = useState<string | null>(null)
   const [talkingToId, setTalkingToId] = useState<string | null>(null)
@@ -52,15 +52,15 @@ export function SocialVideoFeed({
       })
       const result = await response.json() as {
         posts?: SocialVideoPost[]
-        globalMatchCount?: number
+        swapCount?: number
         error?: string
       }
       if (!response.ok) throw new Error(result.error || `Could not load ${postType.toUpperCase()}.`)
-      if (!Array.isArray(result.posts) || typeof result.globalMatchCount !== 'number') {
+      if (!Array.isArray(result.posts) || typeof result.swapCount !== 'number') {
         throw new Error('The video feed returned an invalid response.')
       }
       setPosts(result.posts)
-      setGlobalMatchCount(result.globalMatchCount)
+      setSwapCount(result.swapCount)
       setError(null)
     } catch (loadError) {
       setError(loadError instanceof Error ? loadError.message : `Could not load ${postType.toUpperCase()}.`)
@@ -119,8 +119,8 @@ export function SocialVideoFeed({
             <p className="text-xs text-muted-foreground">Videos from people at this event</p>
           </div>
         </div>
-        <span className="text-xs text-muted-foreground" aria-label="Candy match progress">
-          {Math.min(globalMatchCount, 6)}/6 matches
+        <span className="text-xs text-muted-foreground" aria-label="Candy swap progress">
+          {Math.min(swapCount, 5)}/5 partners
         </span>
         <Button variant="ghost" size="sm" onClick={onClose}>Close</Button>
       </header>

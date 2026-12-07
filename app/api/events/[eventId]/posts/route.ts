@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { NextRequest, NextResponse } from 'next/server'
 import { createAdminClient } from '@/lib/supabase/admin'
-import { getCandyMatchCount } from '@/lib/server/candy-match-progress'
+import { getCandySwapProgress } from '@/lib/server/candy-match-progress'
 
 export const dynamic = 'force-dynamic'
 
@@ -113,7 +113,7 @@ async function authenticateEventParticipant(
 }
 
 async function getFeatureAccess(adminClient: ReturnType<typeof createAdminClient>, participantId: string) {
-  const { count, error } = await getCandyMatchCount(adminClient, participantId)
+  const { count, error } = await getCandySwapProgress(adminClient, participantId)
   if (count === null) return { count: null, error }
   return { count, error: null }
 }
@@ -129,11 +129,11 @@ export async function GET(request: NextRequest, { params }: EventPostsRouteProps
       return NextResponse.json({ error: 'Choose DUMP or SHOP.' }, { status: 400 })
     }
 
-    const { count: globalMatchCount, error: progressError } = await getFeatureAccess(
+    const { count: swapCount, error: progressError } = await getFeatureAccess(
       auth.adminClient,
       auth.participant.id,
     )
-    if (globalMatchCount === null) {
+    if (swapCount === null) {
       return NextResponse.json({ error: progressError }, { status: 500 })
     }
 
@@ -235,8 +235,8 @@ export async function GET(request: NextRequest, { params }: EventPostsRouteProps
 
     return NextResponse.json({
       posts,
-      globalMatchCount,
-      featuresUnlocked: globalMatchCount >= 6,
+      swapCount,
+      featuresUnlocked: swapCount >= 5,
     }, {
       headers: { 'Cache-Control': 'private, no-store, max-age=0' },
     })
@@ -252,17 +252,17 @@ export async function POST(request: NextRequest, { params }: EventPostsRouteProp
     const auth = await authenticateEventParticipant(request, eventId)
     if ('response' in auth) return auth.response
 
-    const { count: globalMatchCount, error: progressError } = await getFeatureAccess(
+    const { count: swapCount, error: progressError } = await getFeatureAccess(
       auth.adminClient,
       auth.participant.id,
     )
-    if (globalMatchCount === null) {
+    if (swapCount === null) {
       return NextResponse.json({ error: progressError }, { status: 500 })
     }
-    if (globalMatchCount < 6) {
+    if (swapCount < 5) {
       return NextResponse.json({
-        error: `Match ${6 - globalMatchCount} more candies to unlock DUMP and SHOP.`,
-        globalMatchCount,
+        error: `Swap with ${5 - swapCount} more different people to unlock DUMP and SHOP.`,
+        swapCount,
         featuresUnlocked: false,
       }, { status: 403 })
     }
@@ -345,7 +345,7 @@ export async function POST(request: NextRequest, { params }: EventPostsRouteProp
       return NextResponse.json({ error: 'Could not publish your video.' }, { status: 500 })
     }
 
-    return NextResponse.json({ id, postType, globalMatchCount, featuresUnlocked: true }, { status: 201 })
+    return NextResponse.json({ id, postType, swapCount, featuresUnlocked: true }, { status: 201 })
   } catch (error) {
     console.error('Event video post creation failed:', error)
     return NextResponse.json({ error: 'Could not publish your video.' }, { status: 500 })
