@@ -89,11 +89,10 @@ export default function MyDashboard() {
     ? activeUntil
     : nextActivationAt;
   const stageCountdown = Math.max(0, Math.ceil((countdownTarget - currentTime) / 1000)) || 0;
-  const countdownText = `${String(Math.floor(stageCountdown / 3600)).padStart(2, "0")}:${String(
-    Math.floor((stageCountdown % 3600) / 60)
-  ).padStart(2, "0")}:${String(stageCountdown % 60).padStart(2, "0")}`;
-  const daysToGo = Math.floor(stageCountdown / (24 * 60 * 60));
-  const countdownCaption = daysToGo === 0 ? "TODAY AT 7 PM" : `${daysToGo} DAYS TO GO`;
+  const countdownDays = Math.floor(stageCountdown / (24 * 60 * 60));
+  const countdownHours = Math.floor((stageCountdown % (24 * 60 * 60)) / (60 * 60));
+  const countdownMinutes = Math.floor((stageCountdown % (60 * 60)) / 60);
+  const countdownSeconds = stageCountdown % 60;
 
   useEffect(() => {
     let ignore = false;
@@ -260,8 +259,8 @@ export default function MyDashboard() {
 
       <main className={styles.stageCard} aria-label="Talking Stage dashboard">
         <header className={styles.stageHeader}>
-          <h1>TALKINGSTAGE</h1>
-          <p>START TALKING</p>
+          <h1>CANDYSWAP</h1>
+          <p>SWAP TV ENLED</p>
         </header>
 
         <div className={styles.stageButtonWrap}>
@@ -280,9 +279,25 @@ export default function MyDashboard() {
               ))}
             </span>
             <span className={styles.stageContent}>
-              <strong>STAGE</strong>
-              <b>{isStageActive ? "LINK LIVE" : countdownCaption}</b>
-              <span>{countdownText}</span>
+              <strong>CandyNight</strong>
+              <span className={styles.countdownGrid} aria-label={`${countdownDays} days, ${countdownHours} hours, ${countdownMinutes} minutes, ${countdownSeconds} seconds`}>
+                <span className={styles.countdownUnit}>
+                  <b>{String(countdownDays).padStart(2, "0")}</b>
+                  <small>Days</small>
+                </span>
+                <span className={styles.countdownUnit}>
+                  <b>{String(countdownHours).padStart(2, "0")}</b>
+                  <small>Hours</small>
+                </span>
+                <span className={styles.countdownUnit}>
+                  <b>{String(countdownMinutes).padStart(2, "0")}</b>
+                  <small>Mins</small>
+                </span>
+                <span className={styles.countdownUnit}>
+                  <b>{String(countdownSeconds).padStart(2, "0")}</b>
+                  <small>Sec</small>
+                </span>
+              </span>
               {stageLoadError ? <small role="alert">{stageLoadError}</small> : null}
             </span>
           </button>

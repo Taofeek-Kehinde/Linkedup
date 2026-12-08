@@ -4,7 +4,7 @@ import { useState, useEffect, useCallback, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
 import { Button } from '@/components/ui/button'
-import { Flame, MessageCircle, Clock, MapPin, Crown, X, Eye, LayoutGrid, Store, Home, RefreshCw } from 'lucide-react'
+import { Flame, MessageCircle, Clock, MapPin, Crown, X, Eye, LayoutGrid, Store, Home, RefreshCw, Share2, Copy, Check } from 'lucide-react'
 import Image from 'next/image'
 
 import { UserCard, SelfieImage } from '@/components/show/user-card'
@@ -58,6 +58,8 @@ export function ShowFeed({ event, currentUser, session }: ShowFeedProps) {
   const [hostUser, setHostUser] = useState<EventUser | null>(null)
 
   const [timeRemaining, setTimeRemaining] = useState<string>('')
+  const [isShareMenuOpen, setIsShareMenuOpen] = useState(false)
+  const [shareStatus, setShareStatus] = useState('')
 
   const [showChats, setShowChats] = useState(false)
 const [activeSocialFeed, setActiveSocialFeed] = useState<'dump' | 'shop' | null>(null)
@@ -580,6 +582,52 @@ const [chats, setChats] = useState<Chat[]>([])
     setCurrentIndex((prev) => (prev < users.length - 1 ? prev + 1 : 0))
   }
 
+  function getEventJoinUrl() {
+    const url = new URL('/join', window.location.origin)
+    url.searchParams.set('code', event.event_code)
+    return url.toString()
+  }
+
+  async function handleCopyEventLink() {
+    try {
+      await navigator.clipboard.writeText(getEventJoinUrl())
+      setShareStatus('Event link copied')
+    } catch (error) {
+      console.error('Could not copy the event link:', error)
+      setShareStatus('Could not copy the link. Try another sharing option.')
+    }
+  }
+
+  async function handleNativeShare() {
+    if (!navigator.share) {
+      setShareStatus('Device sharing is not available. Copy the link or choose an app below.')
+      return
+    }
+
+    try {
+      await navigator.share({
+        title: event.show_name,
+        text: `Join me at ${event.show_name}`,
+        url: getEventJoinUrl(),
+      })
+      setShareStatus('')
+    } catch (error) {
+      if (error instanceof Error && error.name === 'AbortError') return
+      console.error('Could not share the event:', error)
+      setShareStatus('Could not open device sharing. Copy the link or choose an app below.')
+    }
+  }
+
+  function handleSocialShare(platform: 'whatsapp' | 'facebook') {
+    const eventUrl = getEventJoinUrl()
+    const shareUrl = platform === 'whatsapp'
+      ? `https://wa.me/?text=${encodeURIComponent(`Join me at ${event.show_name}: ${eventUrl}`)}`
+      : `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(eventUrl)}`
+
+    window.open(shareUrl, '_blank', 'noopener,noreferrer')
+    setIsShareMenuOpen(false)
+  }
+
   const currentViewUser = users[currentIndex]
 
   return (
@@ -632,12 +680,71 @@ const [chats, setChats] = useState<Chat[]>([])
             </div>
           </div>
 
-          <div className="flex w-full justify-end">
-            <div className="flex flex-col sm:flex-row sm:items-center sm:gap-0">
+          <div className="flex w-full justify-end px-4">
+            <div className="relative flex items-center gap-2">
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                className="mt-2 rounded-full border border-primary/30"
+                aria-label="Share event"
+                aria-expanded={isShareMenuOpen}
+                aria-controls="event-share-menu"
+                onClick={() => {
+                  setIsShareMenuOpen((isOpen) => !isOpen)
+                  setShareStatus('')
+                }}
+              >
+                <Share2 className="mr-2 h-4 w-4" />
+                Share event
+              </Button>
+              {isShareMenuOpen && (
+                <div
+                  id="event-share-menu"
+                  className="absolute right-0 top-full z-50 mt-2 w-64 rounded-xl border border-border bg-background p-2 shadow-xl"
+                  role="group"
+                  aria-label="Share event options"
+                >
+                  <button
+                    type="button"
+                    className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm hover:bg-muted"
+                    onClick={() => void handleCopyEventLink()}
+                  >
+                    {shareStatus === 'Event link copied' ? <Check className="h-4 w-4 text-primary" /> : <Copy className="h-4 w-4" />}
+                    Copy event link
+                  </button>
+                  <button
+                    type="button"
+                    className="w-full rounded-lg px-3 py-2 text-left text-sm hover:bg-muted"
+                    onClick={() => void handleNativeShare()}
+                  >
+                    Share with another app
+                  </button>
+                  <button
+                    type="button"
+                    className="w-full rounded-lg px-3 py-2 text-left text-sm hover:bg-muted"
+                    onClick={() => handleSocialShare('whatsapp')}
+                  >
+                    Share on WhatsApp
+                  </button>
+                  <button
+                    type="button"
+                    className="w-full rounded-lg px-3 py-2 text-left text-sm hover:bg-muted"
+                    onClick={() => handleSocialShare('facebook')}
+                  >
+                    Share on Facebook
+                  </button>
+                  {shareStatus && (
+                    <p className="px-3 py-2 text-xs text-muted-foreground" role="status" aria-live="polite">
+                      {shareStatus}
+                    </p>
+                  )}
+                </div>
+              )}
               {event.locations && event.locations.length > 1 && (
                 <Button
                   variant="secondary"
-                  className="mt-2 sm:mt-0 ml-0 sm:ml-3 rounded-full cursor-pointer border border-primary/30"
+                  className="mt-2 rounded-full border border-primary/30"
                   onClick={() => {
                     setActiveSocialFeed(null)
                     setShowChats(false)
