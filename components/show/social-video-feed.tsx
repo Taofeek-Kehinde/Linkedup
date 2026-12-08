@@ -114,7 +114,11 @@ export function SocialVideoFeed({
           <Video className="h-5 w-5 text-primary" />
           <div>
             <h2 className="font-bold">{postType.toUpperCase()}</h2>
-            <p className="text-xs text-muted-foreground">Videos from people at this event</p>
+            <p className="text-xs text-muted-foreground">
+              {postType === 'dump'
+                ? 'Random LIVE recordings from people at this event. No Uploads'
+                : 'Recorded LIVE in 9seconds. No Uploads. No price Tag. Just TALK if you want it.'}
+            </p>
           </div>
         </div>
         <Button variant="ghost" size="sm" onClick={onClose}>Close</Button>

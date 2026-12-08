@@ -32,7 +32,6 @@ interface CompletedCandyUser {
   username: string
   selfie_url: string | null
   location: string | null
-  is_vip: boolean
 }
 
 interface ShowFeedProps {
@@ -52,11 +51,9 @@ export function ShowFeed({ event, currentUser, session }: ShowFeedProps) {
   const [showLocations, setShowLocations] = useState(false)
 
   const [showCrown, setShowCrown] = useState(false)
-  const [crownTab, setCrownTab] = useState<'completed' | 'vip'>('completed')
   const [completedUsers, setCompletedUsers] = useState<CompletedCandyUser[]>([])
   const [isLoadingCompletedUsers, setIsLoadingCompletedUsers] = useState(false)
   const [completedUsersError, setCompletedUsersError] = useState<string | null>(null)
-  const [vipUsers, setVipUsers] = useState<EventUser[]>([])
 
   const [hostUser, setHostUser] = useState<EventUser | null>(null)
 
@@ -273,30 +270,6 @@ const [chats, setChats] = useState<Chat[]>([])
     setUserCount(visibleUsers.length + 1)
   }, [event.id, currentUser.id, loadBlockedRelations])
 
-  const loadVipUsers = useCallback(async () => {
-    const supabase = createClient()
-
-    const vipQuery = supabase
-      .from('event_users')
-      .select('*')
-      .eq('event_id', event.id)
-      .eq('is_active', true)
-      .eq('is_vip', true)
-
-    const { data } = await vipQuery
-
-    const blockedRelations = await loadBlockedRelations()
-    if (!blockedRelations) return
-
-    const hiddenIds = new Set<string>()
-    ;(blockedRelations || []).forEach((relation: BlockedUserRelation) => {
-      hiddenIds.add(relation.blocker_id)
-      hiddenIds.add(relation.blocked_id)
-    })
-
-    setVipUsers((data || []).filter((vip) => !hiddenIds.has(vip.id)))
-  }, [event.id, currentUser.id, loadBlockedRelations])
-
   const loadCompletedUsers = useCallback(async () => {
     setIsLoadingCompletedUsers(true)
     setCompletedUsersError(null)
@@ -304,7 +277,7 @@ const [chats, setChats] = useState<Chat[]>([])
     const supabase = createClient()
     const { data, error } = await supabase
       .from('event_users')
-      .select('id, username, selfie_url, location, is_vip')
+      .select('id, username, selfie_url, location')
       .eq('event_id', event.id)
       .eq('is_active', true)
       .not('candy_completed_at', 'is', null)
@@ -415,8 +388,7 @@ const [chats, setChats] = useState<Chat[]>([])
   useEffect(() => {
     loadUsers()
     loadChats()
-    loadVipUsers()
-  }, [loadUsers, loadChats, loadVipUsers])
+  }, [loadUsers, loadChats])
 
   useEffect(() => {
     const supabase = createClient()
@@ -430,7 +402,7 @@ const [chats, setChats] = useState<Chat[]>([])
         { event: '*', schema: 'public', table: 'event_users', filter: `event_id=eq.${event.id}` },
         () => {
           void loadUsers()
-          if (showCrown && crownTab === 'completed') void loadCompletedUsers()
+          if (showCrown) void loadCompletedUsers()
         }
       )
       .subscribe((status) => {
@@ -450,7 +422,7 @@ const [chats, setChats] = useState<Chat[]>([])
       document.removeEventListener('visibilitychange', syncUsersWhenVisible)
       supabase.removeChannel(channel)
     }
-  }, [event.id, loadUsers, loadCompletedUsers, showCrown, crownTab])
+  }, [event.id, loadUsers, loadCompletedUsers, showCrown])
 
   useEffect(() => {
     if (users.length > 0 && currentIndex >= users.length) {
@@ -460,9 +432,8 @@ const [chats, setChats] = useState<Chat[]>([])
 
   useEffect(() => {
     if (!showCrown) return
-    if (crownTab === 'completed') void loadCompletedUsers()
-    else void loadVipUsers()
-  }, [showCrown, crownTab, loadCompletedUsers, loadVipUsers])
+    void loadCompletedUsers()
+  }, [showCrown, loadCompletedUsers])
 
   const broadcastMsgIdsRef = useRef<Set<string>>(new Set())
 
@@ -706,7 +677,6 @@ const [chats, setChats] = useState<Chat[]>([])
             <p className="w-fit min-w-[4rem] max-w-[40vw] shrink-0 break-words text-sm font-semibold text-foreground" title={currentUser.username}>
               {currentUser.username}
             </p>
-            {currentUser.is_vip && <img src="/tick.png" alt="VIP" className="hidden h-5 w-5 shrink-0 sm:block" />}
           </div>
 
           <div className="flex shrink-0 items-center gap-2">
@@ -763,7 +733,7 @@ const [chats, setChats] = useState<Chat[]>([])
               <Crown className="h-4 w-4 text-amber-300" />
               <h2 className="font-bold text-amber-300">CROWN</h2>
               <span className="text-xs text-muted-foreground">
-                ({crownTab === 'completed' ? completedUsers.length : vipUsers.length})
+                ({completedUsers.length})
               </span>
             </div>
             <Button variant="ghost" onClick={() => setShowCrown(false)}>
@@ -772,108 +742,50 @@ const [chats, setChats] = useState<Chat[]>([])
           </div>
 
           <div className="p-4 space-y-3 overflow-y-auto">
-            <div className="flex gap-2">
-              <Button
-                size="sm"
-                variant={crownTab === 'completed' ? 'secondary' : 'ghost'}
-                onClick={() => setCrownTab('completed')}
-              >
-                Completed
-              </Button>
-              <Button
-                size="sm"
-                variant={crownTab === 'vip' ? 'secondary' : 'ghost'}
-                onClick={() => setCrownTab('vip')}
-              >
-                VIPs
-              </Button>
-            </div>
-
-            {crownTab === 'completed' ? (
-              <div className="space-y-2">
-                {completedUsersError ? (
-                  <p className="text-sm text-destructive" role="alert">{completedUsersError}</p>
-                ) : isLoadingCompletedUsers ? (
-                  <p className="text-sm text-muted-foreground">Loading completed players...</p>
-                ) : completedUsers.length === 0 ? (
-                  <p className="text-sm text-muted-foreground">No players have completed the candy game yet.</p>
-                ) : (
-                  completedUsers.map((completedUser) => (
-                    <div
-                      key={completedUser.id}
-                      className="flex items-center gap-3 rounded-xl border border-red-500/40 bg-red-950/20 p-3 shadow-[0_0_18px_rgba(239,68,68,0.2)]"
-                    >
-                      <div className="relative mt-2 shrink-0">
-                        <SelfieImage
-                          src={completedUser.selfie_url}
-                          alt={completedUser.username}
-                          className="h-10 w-10 rounded-full object-cover ring-2 ring-red-500 shadow-[0_0_16px_rgba(239,68,68,0.85)]"
-                          fallbackClassName="flex h-10 w-10 items-center justify-center rounded-full bg-red-950/50 ring-2 ring-red-500 shadow-[0_0_16px_rgba(239,68,68,0.85)]"
-                        />
-                        <Crown
-                          className="absolute -top-3 left-1/2 h-4 w-4 -translate-x-1/2 fill-amber-300 text-amber-300 drop-shadow-[0_0_7px_rgba(239,68,68,0.95)]"
-                          role="img"
-                          aria-label="Candy game completed"
-                        />
-                      </div>
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-2">
-                          <span className="truncate font-semibold">{completedUser.username}</span>
-                          {completedUser.id === currentUser.id && (
-                            <span className="text-xs text-muted-foreground">You</span>
-                          )}
-                          {completedUser.is_vip && <img src="/tick.png" alt="VIP" className="w-4 h-4" />}
-                        </div>
-                        {completedUser.location && (
-                          <div className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
-                            <MapPin className="h-3 w-3" />
-                            {completedUser.location}
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  ))
-                )}
-              </div>
-            ) : (
-              <div className="space-y-2">
-                {vipUsers.length === 0 ? (
-                  <p className="text-sm text-muted-foreground">No VIPs yet</p>
-                ) : (
-                  vipUsers.map((vip) => (
+            <div className="space-y-2">
+              {completedUsersError ? (
+                <p className="text-sm text-destructive" role="alert">{completedUsersError}</p>
+              ) : isLoadingCompletedUsers ? (
+                <p className="text-sm text-muted-foreground">Loading completed players...</p>
+              ) : completedUsers.length === 0 ? (
+                <p className="text-sm text-muted-foreground">No players have completed the candy game yet.</p>
+              ) : (
+                completedUsers.map((completedUser) => (
                   <div
-                    key={vip.id}
-                    className="flex items-center justify-between gap-3 bg-card/50 border border-border/50 rounded-xl p-3"
+                    key={completedUser.id}
+                    className="flex items-center gap-3 rounded-xl border border-red-500/40 bg-red-950/20 p-3 shadow-[0_0_18px_rgba(239,68,68,0.2)]"
                   >
-                    <div className="flex items-center gap-3">
+                    <div className="relative mt-2 shrink-0">
                       <SelfieImage
-                        src={vip.selfie_url}
-                        alt={vip.username}
-                        className="w-10 h-10 rounded-full object-cover"
-                        fallbackClassName="w-10 h-10 rounded-full bg-amber-500/10 flex items-center justify-center"
+                        src={completedUser.selfie_url}
+                        alt={completedUser.username}
+                        className="h-10 w-10 rounded-full object-cover ring-2 ring-red-500 shadow-[0_0_16px_rgba(239,68,68,0.85)]"
+                        fallbackClassName="flex h-10 w-10 items-center justify-center rounded-full bg-red-950/50 ring-2 ring-red-500 shadow-[0_0_16px_rgba(239,68,68,0.85)]"
                       />
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <div className="font-semibold">{vip.username}</div>
-                          {vip.is_vip && <img src="/tick.png" alt="VIP" className="w-4 h-4" />}
-                        </div>
-                        {vip.location && (
-                          <div className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
-                            <MapPin className="h-3 w-3" />
-                            {vip.location}
-                          </div>
+                      <Crown
+                        className="absolute -top-3 left-1/2 h-4 w-4 -translate-x-1/2 fill-amber-300 text-amber-300 drop-shadow-[0_0_7px_rgba(239,68,68,0.95)]"
+                        role="img"
+                        aria-label="Candy game completed"
+                      />
+                    </div>
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <span className="truncate font-semibold">{completedUser.username}</span>
+                        {completedUser.id === currentUser.id && (
+                          <span className="text-xs text-muted-foreground">You</span>
                         )}
                       </div>
+                      {completedUser.location && (
+                        <div className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
+                          <MapPin className="h-3 w-3" />
+                          {completedUser.location}
+                        </div>
+                      )}
                     </div>
-
-                    <Button variant="secondary" onClick={() => handleStartChat(vip)}>
-                      Proof
-                    </Button>
                   </div>
-                  ))
-                )}
-              </div>
-            )}
+                ))
+              )}
+            </div>
           </div>
         </div>
       ) : showLocations ? (
@@ -1005,7 +917,6 @@ const [chats, setChats] = useState<Chat[]>([])
               setShowCrown(true)
               setShowLocations(false)
               setShowChats(false)
-              setCrownTab('completed')
             }}
             title="View candy game completions"
           >

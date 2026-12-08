@@ -212,12 +212,6 @@ return (
                 <Crown className="absolute left-1/2 top-3 h-7 w-7 -translate-x-1/2 fill-amber-300 text-amber-300 drop-shadow-[0_0_8px_rgba(239,68,68,0.95)]" />
               )}
 
-             {/* VIP tick */}
-             {user.is_vip && (
-               <div className="absolute top-3 right-3">
-                 <img src="/tick.png" alt="VIP" className="w-8 h-8 drop-shadow-lg" />
-               </div>
-             )}
            </div>
 
            {/* User info */}
@@ -225,7 +219,6 @@ return (
              <div className="flex items-end justify-between">
                <div className="flex items-center gap-2">
                  <h2 className="text-2xl font-bold text-foreground">{user.username}</h2>
-                 {user.is_vip && <img src="/tick.png" alt="VIP" className="w-6 h-6" />}
                </div>
                <div className="flex items-center gap-2">
                  {user.is_upgraded && (
