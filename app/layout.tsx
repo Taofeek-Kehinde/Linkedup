@@ -16,9 +16,12 @@ export const metadata: Metadata = {
   manifest: '/manifest.json',
 
   icons: {
-    icon: '/logo.png',
-    shortcut: '/logo.png',
-    apple: '/logo.png',
+    icon: [
+      { url: '/app-icon-192.png', sizes: '192x192', type: 'image/png' },
+      { url: '/app-icon-512.png', sizes: '512x512', type: 'image/png' },
+    ],
+    shortcut: '/app-icon-192.png',
+    apple: '/app-icon-192.png',
   },
 
   appleWebApp: {

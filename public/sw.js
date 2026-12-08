@@ -1,10 +1,11 @@
-const CACHE_NAME = "linkedup-cache-v4";
+const CACHE_NAME = "linkedup-cache-v5";
 
 const FILES_TO_CACHE = [
   "/",
+  "/manifest.json",
   "/logo.png",
-  "/icon-192.png",
-  "/icon-512.png",
+  "/app-icon-192.png",
+  "/app-icon-512.png",
   "/smiles/one.jpg",
   "/smiles/two.jpg",
   "/smiles/three.jpg",
