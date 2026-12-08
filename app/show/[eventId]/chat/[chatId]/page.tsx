@@ -59,9 +59,12 @@ export default function ChatPage() {
   const [showReportDialog, setShowReportDialog] = useState(false)
   const [showBlockDialog, setShowBlockDialog] = useState(false)
   const [showVideoOptions, setShowVideoOptions] = useState(false)
+  const [showChatVideoCapture, setShowChatVideoCapture] = useState(false)
   const [postCaptureType, setPostCaptureType] = useState<'dump' | 'shop' | null>(null)
   const [candyGameComplete, setCandyGameComplete] = useState(false)
   const [isPublishingPost, setIsPublishingPost] = useState(false)
+  const [isSendingChatVideo, setIsSendingChatVideo] = useState(false)
+  const [chatVideoError, setChatVideoError] = useState<string | null>(null)
   const [postError, setPostError] = useState<string | null>(null)
   const [postNotice, setPostNotice] = useState<string | null>(null)
   const [reportReason, setReportReason] = useState('')
@@ -439,14 +442,14 @@ return () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
   }, [messages])
 
-  async function sendMessage(content: string, type: 'text' | 'video' | 'audio' = 'text') {
-    if (!session || !chat || !partner || isSending) return
+  async function sendMessage(content: string, type: 'text' | 'video' | 'audio' = 'text'): Promise<boolean> {
+    if (!session || !chat || !partner || isSending) return false
 
     const supabase = createClient()
     const isBlocked = await hasBlockedRelation(supabase, session.eventUserId, partner.id)
     if (isBlocked) {
       router.push(`/show/${eventId}`)
-      return
+      return false
     }
 
     setIsSending(true)
@@ -489,6 +492,7 @@ return () => {
 
     setIsSending(false)
     inputRef.current?.focus()
+    return !error && Boolean(data)
   }
 
   function handleTextSubmit(e: React.FormEvent) {
@@ -658,84 +662,6 @@ function cancelReply() {
      router.push(`/show/${eventId}`)
    }
 
-  // Start video recording
-  async function startVideoRecording() {
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true })
-      streamRef.current = stream
-
-      const mediaRecorder = new MediaRecorder(stream)
-      mediaRecorderRef.current = mediaRecorder
-
-      const chunks: BlobPart[] = []
-
-      mediaRecorder.ondataavailable = (event) => {
-        if (event.data.size > 0) {
-          chunks.push(event.data)
-        }
-      }
-
-mediaRecorder.onstop = async () => {
-        try {
-          // Ensure all final chunks are collected before creating the blob
-          if (chunks.length === 0) {
-            console.warn('Video onstop: no chunks captured')
-            return
-          }
-
-          const blob = new Blob(chunks, { type: 'video/webm' })
-          const formData = new FormData()
-          formData.append('file', blob, 'video.webm')
-          formData.append('eventId', eventId)
-          formData.append('chatId', chatId)
-
-          const uploadRes = await fetch('/api/upload-message-media', {
-            method: 'POST',
-            body: formData,
-          })
-
-          if (!uploadRes.ok) {
-            console.error('Upload failed:', await uploadRes.text())
-            return
-          }
-
-          const data = await uploadRes.json()
-          if (data?.url) {
-            await sendMessage(data.url, data.type || 'video')
-          } else {
-            console.error('Upload response missing url:', data)
-          }
-        } catch (err) {
-          console.error('Video onstop error:', err)
-        } finally {
-          if (streamRef.current) {
-            streamRef.current.getTracks().forEach(track => track.stop())
-          }
-        }
-      }
-
-      // Start recording (keep it consistent with auto-stop timing)
-      mediaRecorder.start(1000)
-      setIsRecording(true)
-
-      setRecordingType('video')
-      setRecordingTime(0)
-
-      recordingTimerRef.current = setInterval(() => {
-        setRecordingTime(prev => {
-          if (prev >= 2) {
-            stopRecording()
-            return 3
-          }
-          return prev + 1
-        })
-      }, 1000)
-
-    } catch (error) {
-      console.error('Video recording error:', error)
-    }
-  }
-
   async function publishSocialVideo(
     blob: Blob | null,
     recordingMode: 'selfie' | 'back',
@@ -770,6 +696,44 @@ mediaRecorder.onstop = async () => {
       setPostError(publishError instanceof Error ? publishError.message : 'Could not publish your video.')
     } finally {
       setIsPublishingPost(false)
+    }
+  }
+
+  async function sendChatVideo(blob: Blob | null) {
+    if (!blob || !session) {
+      setChatVideoError('Could not prepare this video. Please record it again.')
+      return
+    }
+
+    setIsSendingChatVideo(true)
+    setChatVideoError(null)
+    try {
+      const formData = new FormData()
+      formData.append('file', blob, blob.type.includes('mp4') ? 'video.mp4' : 'video.webm')
+      formData.append('eventId', eventId)
+      formData.append('chatId', chatId)
+
+      const response = await fetch('/api/upload-message-media', {
+        method: 'POST',
+        body: formData,
+      })
+      if (!response.ok) {
+        throw new Error('Could not upload this video. Please try again.')
+      }
+
+      const result = await response.json() as { url?: string; type?: 'video' | 'audio' }
+      if (!result.url) throw new Error('The video upload returned no file URL.')
+
+      if (await sendMessage(result.url, result.type || 'video')) {
+        setShowChatVideoCapture(false)
+      } else {
+        setChatVideoError('Could not send this video. Please try again.')
+      }
+    } catch (error) {
+      console.error('Could not send chat video:', error)
+      setChatVideoError(error instanceof Error ? error.message : 'Could not send this video.')
+    } finally {
+      setIsSendingChatVideo(false)
     }
   }
 
@@ -889,6 +853,23 @@ mediaRecorder.onstop = async () => {
     )
   }
 
+  if (showChatVideoCapture) {
+    return (
+      <SelfieCapture
+        variant="peep"
+        purpose="chat"
+        recordOnCameraChoice
+        onCapture={sendChatVideo}
+        onBack={() => {
+          setShowChatVideoCapture(false)
+          setChatVideoError(null)
+        }}
+        isLoading={isSendingChatVideo}
+        error={chatVideoError}
+      />
+    )
+  }
+
   if (postCaptureType) {
     return (
       <SelfieCapture
@@ -933,44 +914,22 @@ mediaRecorder.onstop = async () => {
         </div>
       )}
 
-      {/* Recording Overlay (video preview) */}
-{isRecording && recordingType === 'video' && (
-
-        <div className="fixed inset-0 z-50 bg-black/90 flex flex-col items-center justify-center">
-          <div className="relative w-[320px] max-w-[90vw]">
-            <video
-              ref={previewVideoRef}
-              autoPlay
-              playsInline
-              muted
-              className="w-full h-auto rounded-2xl border border-white/10"
-            />
-            <div className="absolute -top-2 -right-2 bg-white text-black rounded-full px-2 py-1 text-sm font-bold">
-              {recordingTime}s
-            </div>
-          </div>
-          <div className="text-center mt-4 space-y-2">
-            <p className="text-white text-lg font-semibold">Recording video...</p>
-            <p className="text-white text-sm">Auto-send in {3 - recordingTime}s</p>
-          </div>
-        </div>
-      )}
-
       <Dialog open={showVideoOptions} onOpenChange={setShowVideoOptions}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Record a video</DialogTitle>
+            <DialogTitle>Choose a video type</DialogTitle>
           </DialogHeader>
           <div className="space-y-2">
             <Button
               className="w-full justify-start"
               onClick={() => {
                 setShowVideoOptions(false)
-                void startVideoRecording()
+                setChatVideoError(null)
+                setShowChatVideoCapture(true)
               }}
             >
               <Video className="mr-2 h-4 w-4" />
-              Send a 3-second chat video
+              Send a chat video · 3s front or 9s back camera
             </Button>
             <Button
               variant="outline"

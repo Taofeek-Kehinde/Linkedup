@@ -4,13 +4,13 @@ import { useState, useRef, useCallback, useEffect } from 'react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Spinner } from '@/components/ui/spinner'
-import { Camera, ArrowLeft, RotateCcw, Check, Video, Clock3, Link2 } from 'lucide-react'
+import { Camera, ArrowLeft, RotateCcw, Check, Video, Clock3, Link2, UserRound } from 'lucide-react'
 
 const RECORD_DURATION = 3 // seconds
 
 interface SelfieCaptureProps {
   variant?: 'default' | 'join' | 'peep'
-  purpose?: 'peep' | 'dump' | 'shop'
+  purpose?: 'peep' | 'dump' | 'shop' | 'chat'
   recordOnCameraChoice?: boolean
   username?: string
   onCapture: (blob: Blob | null, recordingMode: 'selfie' | 'back', durationSeconds: number) => void
@@ -318,6 +318,8 @@ export function SelfieCapture({ variant = 'default', purpose, recordOnCameraChoi
               ? 'Record for DUMP'
               : capturePurpose === 'shop'
                 ? 'Record for SHOP'
+                : capturePurpose === 'chat'
+                  ? 'Record a chat video'
                 : variant === 'peep'
                   ? 'Create a Peep'
                   : 'Record a 3s Clip'}
@@ -329,6 +331,8 @@ export function SelfieCapture({ variant = 'default', purpose, recordOnCameraChoi
                 ? 'Choose a 3-second front-camera clip or a 9-second back-camera video.'
                 : capturePurpose === 'shop'
                   ? 'Record a 9-second video with your back camera.'
+                  : capturePurpose === 'chat'
+                    ? 'Choose a 3-second front-camera clip or a 9-second back-camera video to send in this chat.'
                   : variant === 'peep'
                     ? 'Choose a 3-second selfie or a 9-second back-camera video.'
                     : 'Record a quick selfie video, then share it with anyone.'}
@@ -483,15 +487,17 @@ export function SelfieCapture({ variant = 'default', purpose, recordOnCameraChoi
                   {capturePurpose !== 'shop' && (
                     <Button
                       variant="ghost"
-                      aria-label="Record a 3-second selfie"
+                      aria-label={capturePurpose === 'chat' ? 'Record a 3-second front-camera video' : 'Record a 3-second selfie'}
                       className="h-auto min-w-16 flex-col gap-1.5 p-0 text-xs text-zinc-400 hover:bg-transparent hover:text-white"
                       onClick={() => recordWithCamera('user')}
                       disabled={isLoading}
                     >
                       <span className="flex h-11 w-11 items-center justify-center rounded-full bg-white/10 transition-colors hover:bg-white/20">
-                        <Camera className="h-5 w-5 text-white" />
+                        {capturePurpose === 'chat'
+                          ? <UserRound className="h-5 w-5 text-white" />
+                          : <Camera className="h-5 w-5 text-white" />}
                       </span>
-                      Selfie
+                      {capturePurpose === 'chat' ? 'Front cam' : 'Selfie'}
                     </Button>
                   )}
                   {variant !== 'join' && (
@@ -557,7 +563,7 @@ export function SelfieCapture({ variant = 'default', purpose, recordOnCameraChoi
             <div className="grid grid-cols-2 gap-3">
               <Button variant="outline" onClick={retakeVideo} disabled={isLoading} className={isCircleVariant ? 'border-white/10 bg-white/5 text-white hover:bg-white/10' : ''}>
                 <RotateCcw className="mr-2 h-4 w-4" />
-                Retake
+                {capturePurpose === 'chat' ? 'Re-record' : 'Retake'}
               </Button>
               <Button onClick={confirmVideo} disabled={isLoading} className={isCircleVariant ? 'bg-red-600 text-white hover:bg-red-500' : ''}>
                 {isLoading ? (
@@ -565,7 +571,9 @@ export function SelfieCapture({ variant = 'default', purpose, recordOnCameraChoi
                 ) : (
                   <Check className="mr-2 h-4 w-4" />
                 )}
-                {capturePurpose === 'dump'
+                {capturePurpose === 'chat'
+                  ? 'Send video'
+                  : capturePurpose === 'dump'
                   ? 'Post to DUMP'
                   : capturePurpose === 'shop'
                     ? 'Post to SHOP'

@@ -1,8 +1,8 @@
 'use client'
 
-import { useEffect, useRef, useState, type ChangeEvent } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { Html5Qrcode } from 'html5-qrcode'
-import { Camera, ImageUp, ScanLine, X } from 'lucide-react'
+import { Camera, ScanLine, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 
@@ -19,10 +19,8 @@ async function createQrScanner() {
 export function QrCodeReader() {
   const scannerRef = useRef<Html5Qrcode | null>(null)
   const hasScannedRef = useRef(false)
-  const fileInputRef = useRef<HTMLInputElement>(null)
   const [isStarting, setIsStarting] = useState(false)
   const [isScanning, setIsScanning] = useState(false)
-  const [isReadingImage, setIsReadingImage] = useState(false)
   const [contents, setContents] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
 
@@ -112,34 +110,7 @@ export function QrCodeReader() {
     await startCameraScanner()
   }
 
-  async function handleImageUpload(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.currentTarget.files?.[0]
-    event.currentTarget.value = ''
-    if (!file) return
-
-    setIsReadingImage(true)
-    setError(null)
-    setContents(null)
-
-    try {
-      if (!(await stopCameraScanner())) return
-
-      const scanner = await createQrScanner()
-      scannerRef.current = scanner
-      const decodedContents = await scanner.scanFile(file, false)
-      setContents(decodedContents)
-    } catch (scanError) {
-      setError('Could not read a QR code from that image. Try a clearer image.')
-    } finally {
-      const scanner = scannerRef.current
-      scannerRef.current = null
-      scanner?.clear()
-      setIsScanning(false)
-      setIsReadingImage(false)
-    }
-  }
-
-  const isBusy = isStarting || isReadingImage
+  const isBusy = isStarting
 
   return (
     <Card className="border-border/50 bg-card/50">
@@ -149,7 +120,7 @@ export function QrCodeReader() {
           Scan a QR code
         </CardTitle>
         <CardDescription>
-          Scan with your camera or upload a QR code image to see its contents.
+          Scan a QR code at the venue to see its contents.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
@@ -158,7 +129,7 @@ export function QrCodeReader() {
           {!isScanning && (
             <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-2 text-center text-sm text-zinc-400">
               <ScanLine className="h-8 w-8" />
-              <span>{isReadingImage ? 'Reading QR code image...' : 'Camera scanner is off'}</span>
+              <span>Camera scanner is off</span>
             </div>
           )}
         </div>
@@ -172,25 +143,7 @@ export function QrCodeReader() {
             disabled={isBusy}
           >
             <Camera className="mr-2 h-4 w-4" />
-            {isStarting ? 'Starting camera...' : isScanning ? 'Stop scanning' : 'Scan with camera'}
-          </Button>
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept="image/*"
-            className="hidden"
-            onChange={handleImageUpload}
-            disabled={isBusy}
-          />
-          <Button
-            type="button"
-            variant="outline"
-            className="w-full sm:w-auto"
-            onClick={() => fileInputRef.current?.click()}
-            disabled={isBusy}
-          >
-            <ImageUp className="mr-2 h-4 w-4" />
-            Upload QR image
+            {isStarting ? 'Starting camera...' : isScanning ? 'Stop scanning' : 'SCAN QR at the VENUE'}
           </Button>
         </div>
 

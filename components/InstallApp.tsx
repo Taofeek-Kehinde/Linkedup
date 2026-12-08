@@ -70,6 +70,18 @@ export default function InstallApp() {
 
     }, []);
 
+    useEffect(() => {
+        if (!showButton) {
+            return;
+        }
+
+        const timeout = window.setTimeout(() => {
+            setShowButton(false);
+        }, 3000);
+
+        return () => window.clearTimeout(timeout);
+    }, [showButton]);
+
 
 
     async function installApp() {

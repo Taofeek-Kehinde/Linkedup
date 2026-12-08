@@ -365,7 +365,7 @@ export default function MyDashboard() {
           className="rounded-t-3xl border-white/10 bg-zinc-950 px-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-3 text-white sm:px-8"
         >
           <SheetHeader className="px-0 text-left">
-            <SheetTitle className="text-xl text-white">Choose your Peep</SheetTitle>
+            <SheetTitle className="text-xl text-white">Choose your Proof</SheetTitle>
             <SheetDescription className="text-zinc-400">
               Record one yourself or invite someone to send you a 3-second video.
             </SheetDescription>
@@ -382,8 +382,8 @@ export default function MyDashboard() {
                 <Camera className="h-5 w-5" />
               </span>
               <span className="flex flex-col items-start gap-1">
-                <span className="font-semibold">TAKE a PEEP</span>
-                <span className="text-xs font-normal text-white/80">Record your own Peep</span>
+                <span className="font-semibold">TAKE a PROOF</span>
+                <span className="text-xs font-normal text-white/80">Record your own Proof</span>
               </span>
             </Button>
             <Button
@@ -395,7 +395,7 @@ export default function MyDashboard() {
                 {isCreatingPeepRequest ? <span className="h-5 w-5 animate-spin rounded-full border-2 border-white/40 border-t-white" /> : <Link2 className="h-5 w-5" />}
               </span>
               <span className="flex flex-col items-start gap-1">
-                <span>{isCreatingPeepRequest ? "Creating link..." : "REQUEST a PEEP"}</span>
+                <span>{isCreatingPeepRequest ? "Creating link..." : "REQUEST a PROOF"}</span>
                 <span className="text-xs font-normal text-white/80">Invite someone to record for you</span>
               </span>
             </Button>

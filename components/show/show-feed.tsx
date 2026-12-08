@@ -4,7 +4,7 @@ import { useState, useEffect, useCallback, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
 import { Button } from '@/components/ui/button'
-import { Users, MessageCircle, Clock, LogOut, MapPin, Crown, X, Eye, LayoutGrid, Store, Home, RefreshCw, Copy, Check } from 'lucide-react'
+import { Flame, MessageCircle, Clock, MapPin, Crown, X, Eye, LayoutGrid, Store, Home, RefreshCw } from 'lucide-react'
 import Image from 'next/image'
 
 import { UserCard, SelfieImage } from '@/components/show/user-card'
@@ -50,8 +50,6 @@ export function ShowFeed({ event, currentUser, session }: ShowFeedProps) {
   const usersFetchIdRef = useRef(0)
 
   const [showLocations, setShowLocations] = useState(false)
-  const [recoveryDetailsCopied, setRecoveryDetailsCopied] = useState(false)
-  const [recoveryDetailsCopyError, setRecoveryDetailsCopyError] = useState(false)
 
   const [showCrown, setShowCrown] = useState(false)
   const [crownTab, setCrownTab] = useState<'completed' | 'vip'>('completed')
@@ -80,31 +78,26 @@ const [chats, setChats] = useState<Chat[]>([])
   const notificationPermissionRef = useRef(notificationPermission)
 
   const [broadcastMessages, setBroadcastMessages] = useState<BroadcastMessage[]>([])
+  const crowdStatus = userCount >= 101 ? 'VERY HOT' : userCount >= 21 ? 'HOT' : 'COZY'
+  const crowdStatusStyle = userCount >= 101
+    ? 'border-purple-400/60 bg-purple-950/40 text-purple-300 shadow-[0_0_12px_rgba(168,85,247,0.2)]'
+    : userCount >= 21
+      ? 'border-orange-400/50 bg-orange-950/40 text-orange-300'
+      : 'border-emerald-400/50 bg-emerald-950/40 text-emerald-300'
+  const refreshIconStyle = userCount >= 101
+    ? 'text-purple-400'
+    : userCount >= 21
+      ? 'text-orange-300'
+      : 'text-foreground'
+  const refreshButtonStyle = userCount >= 101
+    ? 'border-purple-400/60 bg-purple-950/40 hover:bg-purple-900/50'
+    : userCount >= 21
+      ? 'border-orange-400/50 bg-orange-950/40 hover:bg-orange-900/50'
+      : 'border-emerald-400/50 bg-emerald-950/40 hover:bg-emerald-900/50'
 
   useEffect(() => {
     notificationPermissionRef.current = notificationPermission
   }, [notificationPermission])
-
-  const handleLeave = () => {
-    router.push('/')
-  }
-
-  const copyRecoveryDetails = async () => {
-    try {
-      const loginMethod = currentUser.vibe_key
-        ? `Vibe Key: ${currentUser.vibe_key}`
-        : 'Sign in with your linked account'
-      await navigator.clipboard.writeText(
-        `Event Code: ${event.event_code}\nUsername: ${currentUser.username}\n${loginMethod}`,
-      )
-      setRecoveryDetailsCopyError(false)
-      setRecoveryDetailsCopied(true)
-      window.setTimeout(() => setRecoveryDetailsCopied(false), 2500)
-    } catch (error) {
-      console.error('Could not copy event recovery details:', error)
-      setRecoveryDetailsCopyError(true)
-    }
-  }
 
   const loadBlockedRelations = useCallback(async (): Promise<BlockedUserRelation[] | null> => {
     if (blockedUsersTableMissingRef.current) return []
@@ -708,30 +701,10 @@ const [chats, setChats] = useState<Chat[]>([])
               className="h-7 w-7 shrink-0 rounded-full object-cover ring-2 ring-primary sm:h-8 sm:w-8"
               fallbackClassName="flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded-full bg-linear-to-br from-primary/20 to-secondary/20 ring-2 ring-primary sm:h-8 sm:w-8"
             />
-            <div className="flex min-w-0 items-center gap-1">
-              <p className="truncate text-sm font-medium text-foreground">{currentUser.username}</p>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                className="h-8 w-8 shrink-0"
-                aria-label={recoveryDetailsCopied ? 'Login details copied' : 'Copy login details'}
-                title={recoveryDetailsCopied
-                  ? 'Login details copied'
-                  : currentUser.vibe_key
-                    ? 'Copy event code, username, and Vibe Key'
-                    : 'Copy event code and username'}
-                onClick={copyRecoveryDetails}
-              >
-                {recoveryDetailsCopied
-                  ? <Check className="h-4 w-4 text-green-500" />
-                  : <Copy className="h-4 w-4" />}
-              </Button>
-              {currentUser.is_vip && <img src="/tick.png" alt="VIP" className="hidden h-5 w-5 shrink-0 sm:block" />}
-            </div>
-            {recoveryDetailsCopyError && (
-              <span className="shrink-0 text-[10px] text-destructive" role="alert">Copy failed</span>
-            )}
+            <p className="w-fit min-w-[4rem] max-w-[40vw] shrink-0 break-words text-sm font-semibold text-foreground" title={currentUser.username}>
+              {currentUser.username}
+            </p>
+            {currentUser.is_vip && <img src="/tick.png" alt="VIP" className="hidden h-5 w-5 shrink-0 sm:block" />}
           </div>
 
           <div className="flex shrink-0 items-center gap-0 sm:gap-1">
@@ -740,25 +713,27 @@ const [chats, setChats] = useState<Chat[]>([])
               size="icon"
               aria-label="Refresh page"
               title="Refresh page"
-              className="h-9 w-9 sm:h-10 sm:w-10"
+              className={`h-7 w-7 rounded-full border sm:h-7 sm:w-7 ${refreshButtonStyle}`}
               onClick={() => window.location.reload()}
             >
-              <RefreshCw className="h-4 w-4 sm:h-5 sm:w-5" />
+              <RefreshCw className={`h-3.5 w-3.5 ${refreshIconStyle}`} />
             </Button>
-            <div className="flex flex-col items-center justify-center px-1 text-center" aria-label={`${userCount} people here`}>
-              <Users className="h-4 w-4 text-muted-foreground" />
-              <span className="whitespace-nowrap text-[9px] font-medium leading-tight text-foreground sm:text-[10px]">{userCount} here</span>
-            </div>
-            <Button
-              variant="ghost"
-              className="flex h-auto flex-col items-center justify-center gap-1 rounded-xl px-1 py-1 sm:px-2"
-              onClick={handleLeave}
-              aria-label="Logout"
-              title="Logout"
+            <div
+              className={`flex items-center gap-1.5 rounded-full border px-2.5 py-1.5 ${crowdStatusStyle}`}
+              aria-label={`${userCount} ${userCount === 1 ? 'person' : 'people'} here: ${crowdStatus}`}
+              title={`${userCount} ${userCount === 1 ? 'person' : 'people'} here`}
             >
-              <LogOut className="h-4 w-4 sm:h-5 sm:w-5" />
-              <span className="whitespace-nowrap text-[9px] font-medium leading-tight sm:text-[10px]">Logout</span>
-            </Button>
+              <span className="flex items-center gap-0.5" aria-hidden="true">
+                {userCount >= 101
+                  ? <span className="whitespace-nowrap text-[11px] leading-none">🔥🔥🔥</span>
+                  : userCount >= 21
+                    ? <span className="whitespace-nowrap text-[11px] leading-none">🔥🔥</span>
+                    : <Flame className="h-3.5 w-3.5 fill-current" />}
+              </span>
+              <span className="whitespace-nowrap text-[9px] font-bold leading-tight tracking-wide sm:text-[10px]">
+                {crowdStatus}
+              </span>
+            </div>
           </div>
         </div>
         {event.locations && event.locations.length > 1 && currentUser.location && (
@@ -1013,8 +988,11 @@ const [chats, setChats] = useState<Chat[]>([])
           </Button>
 
           <Button
-            variant="outline"
-            className="flex h-auto min-w-0 flex-col items-center justify-center gap-1 rounded-xl border-primary/30 bg-primary/5 px-0 py-2 text-primary hover:bg-primary/10 sm:px-1"
+            variant={showCrown ? 'secondary' : 'ghost'}
+            className={`flex h-auto min-w-0 flex-col items-center justify-center gap-1 rounded-xl px-0 py-2 sm:px-1 ${
+              showCrown ? 'border border-primary/30 bg-primary/5 text-primary hover:bg-primary/10' : ''
+            }`}
+            aria-pressed={showCrown}
             onClick={() => {
               setActiveSocialFeed(null)
               setShowCrown(true)
