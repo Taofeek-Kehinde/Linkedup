@@ -79,21 +79,8 @@ const [chats, setChats] = useState<Chat[]>([])
 
   const [broadcastMessages, setBroadcastMessages] = useState<BroadcastMessage[]>([])
   const crowdStatus = userCount >= 101 ? 'VERY HOT' : userCount >= 21 ? 'HOT' : 'COZY'
-  const crowdStatusStyle = userCount >= 101
-    ? 'border-purple-400/60 bg-purple-950/40 text-purple-300 shadow-[0_0_12px_rgba(168,85,247,0.2)]'
-    : userCount >= 21
-      ? 'border-orange-400/50 bg-orange-950/40 text-orange-300'
-      : 'border-emerald-400/50 bg-emerald-950/40 text-emerald-300'
-  const refreshIconStyle = userCount >= 101
-    ? 'text-purple-400'
-    : userCount >= 21
-      ? 'text-orange-300'
-      : 'text-foreground'
-  const refreshButtonStyle = userCount >= 101
-    ? 'border-purple-400/60 bg-purple-950/40 hover:bg-purple-900/50'
-    : userCount >= 21
-      ? 'border-orange-400/50 bg-orange-950/40 hover:bg-orange-900/50'
-      : 'border-emerald-400/50 bg-emerald-950/40 hover:bg-emerald-900/50'
+  const crowdFlameCount = userCount >= 101 ? 3 : userCount >= 21 ? 2 : 1
+  const crowdTextStyle = userCount >= 21 ? 'text-red-500' : 'text-emerald-400'
 
   useEffect(() => {
     notificationPermissionRef.current = notificationPermission
@@ -708,30 +695,28 @@ const [chats, setChats] = useState<Chat[]>([])
             {currentUser.is_vip && <img src="/tick.png" alt="VIP" className="hidden h-5 w-5 shrink-0 sm:block" />}
           </div>
 
-          <div className="flex shrink-0 items-center gap-0 sm:gap-1">
+          <div className="flex shrink-0 items-center gap-2">
             <Button
               variant="ghost"
               size="icon"
               aria-label="Refresh page"
               title="Refresh page"
-              className={`h-7 w-7 rounded-full border sm:h-7 sm:w-7 ${refreshButtonStyle}`}
+              className="h-10 w-10 rounded-full border-2 border-red-500 bg-[#001a18] hover:bg-[#002522] sm:h-12 sm:w-12"
               onClick={() => window.location.reload()}
             >
-              <RefreshCw className={`h-3.5 w-3.5 ${refreshIconStyle}`} />
+              <RefreshCw className="h-6 w-6 text-slate-400" />
             </Button>
             <div
-              className={`flex items-center gap-1.5 rounded-full border px-2.5 py-1.5 ${crowdStatusStyle}`}
+              className="flex min-h-10 items-center gap-1.5 rounded-full border-2 border-red-500 bg-[#001a18] px-3 sm:min-h-12 sm:gap-2 sm:px-5"
               aria-label={`${userCount} ${userCount === 1 ? 'person' : 'people'} here: ${crowdStatus}`}
               title={`${userCount} ${userCount === 1 ? 'person' : 'people'} here`}
             >
-              <span className="flex items-center gap-0.5" aria-hidden="true">
-                {userCount >= 101
-                  ? <span className="whitespace-nowrap text-[11px] leading-none">🔥🔥🔥</span>
-                  : userCount >= 21
-                    ? <span className="whitespace-nowrap text-[11px] leading-none">🔥🔥</span>
-                    : <Flame className="h-3.5 w-3.5 fill-current" />}
+              <span className="flex items-center gap-0.5 text-teal-400 sm:gap-1" aria-hidden="true">
+                {Array.from({ length: crowdFlameCount }, (_, index) => (
+                  <Flame key={index} className="h-6 w-6 fill-current sm:h-7 sm:w-7" />
+                ))}
               </span>
-              <span className="whitespace-nowrap text-[9px] font-bold leading-tight tracking-wide sm:text-[10px]">
+              <span className={`whitespace-nowrap text-sm font-extrabold leading-tight tracking-wide sm:text-base ${crowdTextStyle}`}>
                 {crowdStatus}
               </span>
             </div>

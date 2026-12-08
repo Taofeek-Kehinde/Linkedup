@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { MapPin, MessageCircle, User } from 'lucide-react'
 import type { EventUser } from '@/lib/types'
@@ -192,22 +191,22 @@ interface UserCardProps {
 export function UserCard({ user, onChat, onPass, canChat }: UserCardProps) {
 
 return (
-     <div className="h-full flex items-center justify-center p-6">
-       <Card className="w-full max-w-sm border-border/50 bg-card/50 backdrop-blur-sm overflow-hidden">
-         <CardContent className="p-0">
+     <div className="flex h-full items-center justify-center p-6">
+       <div className="w-full max-w-sm">
            {/* Selfie or placeholder */}
-            <div className="aspect-square w-full relative bg-gradient-to-br from-primary/20 to-accent/20">
+            <div className={`relative mx-auto aspect-square w-full max-w-72 overflow-hidden rounded-full bg-gradient-to-br from-primary/20 to-accent/20 transition-shadow duration-500 ${
+              user.is_vip
+                ? 'ring-4 ring-red-500 shadow-[0_0_24px_rgba(239,68,68,0.85)]'
+                : 'ring-2 ring-white/15'
+            }`}>
               <SelfieImage
                 src={user.selfie_url}
                 alt={user.username}
-                className="w-full h-full object-cover"
+                className="h-full w-full rounded-full object-cover"
               />
               {user.is_active && !user.last_seen && (
-                <div className="absolute -bottom-2 -right-2 w-5 h-5 bg-green-500 rounded-full border-3 border-background"></div>
+                <div className="absolute bottom-3 right-3 w-5 h-5 bg-green-500 rounded-full border-3 border-background"></div>
               )}
-
-              {/* Overlay gradient */}
-             <div className="absolute inset-x-0 bottom-0 h-32 bg-gradient-to-t from-card to-transparent" />
 
              {/* VIP tick */}
              {user.is_vip && (
@@ -218,7 +217,7 @@ return (
            </div>
 
            {/* User info */}
-           <div className="p-4 space-y-4 -mt-16 relative">
+           <div className="relative mt-4 space-y-4">
              <div className="flex items-end justify-between">
                <div className="flex items-center gap-2">
                  <h2 className="text-2xl font-bold text-foreground">{user.username}</h2>
@@ -262,8 +261,7 @@ return (
                </Button>
              </div>
            </div>
-         </CardContent>
-       </Card>
+       </div>
      </div>
    )
 }
