@@ -278,9 +278,10 @@ const [chats, setChats] = useState<Chat[]>([])
     })
 
     const visibleUsers = (data || []).filter((user) => !hiddenIds.has(user.id))
+    const homeUsers = visibleUsers.filter((user) => !user.candy_completed_at)
 
     setBlockedIds(hiddenIds)
-    setUsers(visibleUsers)
+    setUsers(homeUsers)
     setUserCount(visibleUsers.length + 1)
   }, [event.id, currentUser.id, loadBlockedRelations])
 
@@ -801,14 +802,21 @@ const [chats, setChats] = useState<Chat[]>([])
                   completedUsers.map((completedUser) => (
                     <div
                       key={completedUser.id}
-                      className="flex items-center gap-3 bg-card/50 border border-border/50 rounded-xl p-3"
+                      className="flex items-center gap-3 rounded-xl border border-red-500/40 bg-red-950/20 p-3 shadow-[0_0_18px_rgba(239,68,68,0.2)]"
                     >
-                      <SelfieImage
-                        src={completedUser.selfie_url}
-                        alt={completedUser.username}
-                        className="w-10 h-10 rounded-full object-cover"
-                        fallbackClassName="w-10 h-10 rounded-full bg-amber-500/10 flex items-center justify-center"
-                      />
+                      <div className="relative mt-2 shrink-0">
+                        <SelfieImage
+                          src={completedUser.selfie_url}
+                          alt={completedUser.username}
+                          className="h-10 w-10 rounded-full object-cover ring-2 ring-red-500 shadow-[0_0_16px_rgba(239,68,68,0.85)]"
+                          fallbackClassName="flex h-10 w-10 items-center justify-center rounded-full bg-red-950/50 ring-2 ring-red-500 shadow-[0_0_16px_rgba(239,68,68,0.85)]"
+                        />
+                        <Crown
+                          className="absolute -top-3 left-1/2 h-4 w-4 -translate-x-1/2 fill-amber-300 text-amber-300 drop-shadow-[0_0_7px_rgba(239,68,68,0.95)]"
+                          role="img"
+                          aria-label="Candy game completed"
+                        />
+                      </div>
                       <div className="min-w-0">
                         <div className="flex items-center gap-2">
                           <span className="truncate font-semibold">{completedUser.username}</span>
