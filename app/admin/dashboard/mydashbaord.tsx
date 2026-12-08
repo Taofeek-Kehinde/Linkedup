@@ -260,7 +260,7 @@ export default function MyDashboard() {
       <main className={styles.stageCard} aria-label="Talking Stage dashboard">
         <header className={styles.stageHeader}>
           <h1>CANDYSWAP</h1>
-          <p>SWAP TV ENLED</p>
+          <p>SWAP TO TALK</p>
         </header>
 
         <div className={styles.stageButtonWrap}>
