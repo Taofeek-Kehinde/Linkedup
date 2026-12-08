@@ -38,14 +38,14 @@ export default function PeepPage({ params }: PeepPageProps) {
       try {
         const response = await fetch(`/api/peeps/${id}`, { cache: 'no-store' })
         const result = await response.json()
-        if (!response.ok) throw new Error(result.error || 'This Peep is unavailable.')
+        if (!response.ok) throw new Error(result.error || 'This Proof is unavailable.')
         if (!cancelled) {
           setPeep(result)
           setTimeRemaining(new Date(result.expiresAt).getTime() - Date.now())
         }
       } catch (loadError) {
         if (!cancelled) {
-          setError(loadError instanceof Error ? loadError.message : 'This Peep is unavailable.')
+          setError(loadError instanceof Error ? loadError.message : 'This Proof is unavailable.')
         }
       }
     }
@@ -62,7 +62,7 @@ export default function PeepPage({ params }: PeepPageProps) {
       setTimeRemaining(remaining)
       if (remaining <= 0) {
         setPeep(null)
-        setError('This Peep has expired.')
+        setError('This Proof has expired.')
       }
     }, 1000)
 
@@ -87,8 +87,8 @@ export default function PeepPage({ params }: PeepPageProps) {
 
     try {
       await navigator.share({
-        title: 'My Peep',
-        text: 'Watch my Peep before it expires.',
+        title: 'My Proof',
+        text: 'Watch my Proof before it expires.',
         url: window.location.href,
       })
     } catch (shareError) {
@@ -103,7 +103,7 @@ export default function PeepPage({ params }: PeepPageProps) {
         <header className="text-center">
           <h1 className="flex items-center justify-center gap-2 text-2xl font-semibold">
             <Video className="h-5 w-5 text-red-500" />
-            PEEP
+            PROOF
           </h1>
           <p className="mt-1 text-sm text-zinc-400">
             A 3-second looping video that disappears after 3 hours.
@@ -124,11 +124,11 @@ export default function PeepPage({ params }: PeepPageProps) {
               <div className="grid gap-3 sm:grid-cols-2">
                 <Button className="w-full" onClick={sharePeep}>
                   <Share2 className="mr-2 h-4 w-4" />
-                  Share Peep
+                  Share Proof
                 </Button>
                 <Button className="w-full" variant="outline" onClick={copyLink}>
                   <Copy className="mr-2 h-4 w-4" />
-                  {copied ? 'Link Copied' : 'Copy Peep Link'}
+                  {copied ? 'Link Copied' : 'Copy Proof Link'}
                 </Button>
               </div>
               {error && <p className="text-center text-sm text-red-400" role="status">{error}</p>}

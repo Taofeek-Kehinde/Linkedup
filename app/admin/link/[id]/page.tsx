@@ -297,7 +297,7 @@ export default function LinkDetailsPage({ params }: { params: Promise<{ id: stri
 
         {/* Action Buttons */}
         <div className="space-y-3">
-          {/* Peep & Pass button commented out */}
+          {/* Proof & Pass button commented out */}
           {/*
           <Button variant="default" className="w-full" size="lg" onClick={async () => {
             const supabase = createClient()
@@ -335,7 +335,7 @@ export default function LinkDetailsPage({ params }: { params: Promise<{ id: stri
             router.push(`/show/${event.id}`)
           }}>
             <Eye className="mr-2 h-5 w-5" />
-            Peep &amp; Pass
+            Proof &amp; Pass
           </Button>
           */}
 

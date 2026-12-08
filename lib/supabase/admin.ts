@@ -9,7 +9,7 @@ export function createAdminClient() {
   const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim().replace(/^["']|["']$/g, '')
 
   if (!url || !serviceRoleKey) {
-    throw new Error('Supabase URL and service role key are required for Peep storage.')
+    throw new Error('Supabase URL and service role key are required for Proof storage.')
   }
 
   return createSupabaseClient(normalizeSupabaseUrl(url), serviceRoleKey, {

@@ -108,8 +108,8 @@ export default function Hoster({ eventId, hostSelfieUrl, hostLocation }: HosterP
   }
 
   const handlePeep = () => {
-    // Handle peep action - show interest in current profile
-    console.log('Peep clicked')
+    // Handle proof action - show interest in current profile
+    console.log('Proof clicked')
   }
 
   if (isLoading || !event) {
@@ -216,7 +216,7 @@ export default function Hoster({ eventId, hostSelfieUrl, hostLocation }: HosterP
             className="flex-1 h-16 rounded-2xl bg-gradient-to-r from-rose-600/90 to-pink-600/90 hover:from-rose-500 hover:to-pink-500 text-white font-bold text-lg shadow-2xl backdrop-blur-sm transition-all duration-300 hover:scale-105"
           >
             <Eye className="w-5 h-5 mr-2" />
-            PEEP
+            PROOF
           </Button>
         </div>
       </div>

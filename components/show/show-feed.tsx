@@ -81,6 +81,7 @@ const [chats, setChats] = useState<Chat[]>([])
   const crowdStatus = userCount >= 101 ? 'VERY HOT' : userCount >= 21 ? 'HOT' : 'COZY'
   const crowdFlameCount = userCount >= 101 ? 3 : userCount >= 21 ? 2 : 1
   const crowdTextStyle = userCount >= 21 ? 'text-red-500' : 'text-emerald-400'
+  const currentUserHasCandyCrown = Boolean(currentUser.candy_completed_at)
 
   useEffect(() => {
     notificationPermissionRef.current = notificationPermission
@@ -683,12 +684,25 @@ const [chats, setChats] = useState<Chat[]>([])
 
         <div className="flex items-center justify-between gap-1 px-2 pb-3 sm:gap-2 sm:px-4">
           <div className="flex min-w-0 items-center gap-2">
-            <SelfieImage
-              src={currentUser.selfie_url}
-              alt={currentUser.username}
-              className="h-7 w-7 shrink-0 rounded-full object-cover ring-2 ring-primary sm:h-8 sm:w-8"
-              fallbackClassName="flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded-full bg-linear-to-br from-primary/20 to-secondary/20 ring-2 ring-primary sm:h-8 sm:w-8"
-            />
+            <div className="relative shrink-0">
+              <SelfieImage
+                src={currentUser.selfie_url}
+                alt={currentUser.username}
+                className={`h-7 w-7 rounded-full object-cover ring-2 sm:h-8 sm:w-8 ${
+                  currentUserHasCandyCrown
+                    ? 'ring-red-500 shadow-[0_0_12px_rgba(239,68,68,0.85)]'
+                    : 'ring-primary'
+                }`}
+                fallbackClassName={`flex h-7 w-7 items-center justify-center overflow-hidden rounded-full bg-linear-to-br from-primary/20 to-secondary/20 ring-2 sm:h-8 sm:w-8 ${
+                  currentUserHasCandyCrown
+                    ? 'ring-red-500 shadow-[0_0_12px_rgba(239,68,68,0.85)]'
+                    : 'ring-primary'
+                }`}
+              />
+              {currentUserHasCandyCrown && (
+                <Crown className="absolute -top-2 left-1/2 h-3.5 w-3.5 -translate-x-1/2 fill-amber-300 text-amber-300 drop-shadow-[0_0_6px_rgba(239,68,68,0.95)]" />
+              )}
+            </div>
             <p className="w-fit min-w-[4rem] max-w-[40vw] shrink-0 break-words text-sm font-semibold text-foreground" title={currentUser.username}>
               {currentUser.username}
             </p>
@@ -853,7 +867,7 @@ const [chats, setChats] = useState<Chat[]>([])
                     </div>
 
                     <Button variant="secondary" onClick={() => handleStartChat(vip)}>
-                      Peep
+                      Proof
                     </Button>
                   </div>
                   ))
@@ -906,7 +920,7 @@ const [chats, setChats] = useState<Chat[]>([])
                     </div>
                   </div>
                   <Button variant="secondary" onClick={() => handleStartChat(u)}>
-                    Peep
+                    Proof
                   </Button>
                 </div>
               ))

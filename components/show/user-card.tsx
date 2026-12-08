@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
-import { MapPin, MessageCircle, User } from 'lucide-react'
+import { Crown, MapPin, MessageCircle, User } from 'lucide-react'
 import type { EventUser } from '@/lib/types'
 
 interface SelfieImageProps {
@@ -189,13 +189,14 @@ interface UserCardProps {
 }
 
 export function UserCard({ user, onChat, onPass, canChat }: UserCardProps) {
+  const hasCandyCrown = Boolean(user.candy_completed_at)
 
 return (
      <div className="flex h-full items-center justify-center p-6">
        <div className="w-full max-w-sm">
            {/* Selfie or placeholder */}
             <div className={`relative mx-auto aspect-square w-full max-w-72 overflow-hidden rounded-full bg-gradient-to-br from-primary/20 to-accent/20 transition-shadow duration-500 ${
-              user.is_vip
+              hasCandyCrown
                 ? 'ring-4 ring-red-500 shadow-[0_0_24px_rgba(239,68,68,0.85)]'
                 : 'ring-2 ring-white/15'
             }`}>
@@ -206,6 +207,9 @@ return (
               />
               {user.is_active && !user.last_seen && (
                 <div className="absolute bottom-3 right-3 w-5 h-5 bg-green-500 rounded-full border-3 border-background"></div>
+              )}
+              {hasCandyCrown && (
+                <Crown className="absolute left-1/2 top-3 h-7 w-7 -translate-x-1/2 fill-amber-300 text-amber-300 drop-shadow-[0_0_8px_rgba(239,68,68,0.95)]" />
               )}
 
              {/* VIP tick */}
@@ -243,7 +247,7 @@ return (
                  : 'Offline'}
              </p>
 
-             {/* Pass / Peep buttons */}
+             {/* Pass / Proof buttons */}
              <div className="flex gap-4 pt-2">
                <Button
                  className="flex-1 h-14 rounded-full bg-destructive text-destructive-foreground hover:bg-destructive/90"

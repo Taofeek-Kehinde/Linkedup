@@ -321,7 +321,7 @@ export function SelfieCapture({ variant = 'default', purpose, recordOnCameraChoi
                 : capturePurpose === 'chat'
                   ? 'Record a chat video'
                 : variant === 'peep'
-                  ? 'Create a Peep'
+                  ? 'Create a Proof'
                   : 'Record a 3s Clip'}
           </h1>
           <p className={`text-sm ${isCircleVariant ? 'text-zinc-400' : 'text-muted-foreground'}`}>
@@ -578,7 +578,7 @@ export function SelfieCapture({ variant = 'default', purpose, recordOnCameraChoi
                   : capturePurpose === 'shop'
                     ? 'Post to SHOP'
                     : capturePurpose === 'peep'
-                      ? 'Publish Peep'
+                      ? 'Publish Proof'
                       : 'Use Video'}
               </Button>
             </div>

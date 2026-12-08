@@ -15,13 +15,13 @@ export async function POST() {
     })
 
     if (error) {
-      console.error('Peep request creation failed:', error)
-      return NextResponse.json({ error: 'Could not create a Peep request link.' }, { status: 500 })
+      console.error('Proof request creation failed:', error)
+      return NextResponse.json({ error: 'Could not create a Proof request link.' }, { status: 500 })
     }
 
     return NextResponse.json({ id, expiresAt }, { status: 201 })
   } catch (error) {
-    console.error('Peep request creation failed:', error)
-    return NextResponse.json({ error: 'Could not create a Peep request link.' }, { status: 500 })
+    console.error('Proof request creation failed:', error)
+    return NextResponse.json({ error: 'Could not create a Proof request link.' }, { status: 500 })
   }
 }

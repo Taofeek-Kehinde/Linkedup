@@ -199,11 +199,11 @@ export default function MyDashboard() {
       const response = await fetch("/api/peep-requests", { method: "POST" });
       const result: { id?: string; error?: string } = await response.json();
       if (!response.ok || !result.id) {
-        throw new Error(result.error || "Could not create a Peep request link.");
+        throw new Error(result.error || "Could not create a Proof request link.");
       }
       window.location.href = `/peep/request/${result.id}`;
     } catch (requestError) {
-      setPeepRequestError(requestError instanceof Error ? requestError.message : "Could not create a Peep request link.");
+      setPeepRequestError(requestError instanceof Error ? requestError.message : "Could not create a Proof request link.");
       setIsCreatingPeepRequest(false);
     }
   }, []);

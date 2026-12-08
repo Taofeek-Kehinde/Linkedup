@@ -47,12 +47,12 @@ export default function CreatePeepPage() {
       const result = await response.json()
 
       if (!response.ok) {
-        throw new Error(result.error || 'Could not publish your Peep.')
+        throw new Error(result.error || 'Could not publish your Proof.')
       }
 
       router.replace(`/peep/${result.id}`)
     } catch (uploadError) {
-      setError(uploadError instanceof Error ? uploadError.message : 'Could not publish your Peep.')
+      setError(uploadError instanceof Error ? uploadError.message : 'Could not publish your Proof.')
       setIsUploading(false)
     }
   }

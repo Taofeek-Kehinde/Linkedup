@@ -44,7 +44,7 @@ export default function PeepRequestPage({ params, searchParams }: PeepRequestPag
       const result = await response.json()
       if (!response.ok) {
         if (response.status === 410) setRequest(null)
-        throw new Error(result.error || 'This Peep request is unavailable.')
+        throw new Error(result.error || 'This Proof request is unavailable.')
       }
 
       const requestData = result as PeepRequestData
@@ -52,7 +52,7 @@ export default function PeepRequestPage({ params, searchParams }: PeepRequestPag
       setTimeRemaining(new Date(requestData.expiresAt).getTime() - Date.now())
       setError(null)
     } catch (loadError) {
-      setError(loadError instanceof Error ? loadError.message : 'This Peep request is unavailable.')
+      setError(loadError instanceof Error ? loadError.message : 'This Proof request is unavailable.')
     } finally {
       setIsLoading(false)
     }
@@ -79,7 +79,7 @@ export default function PeepRequestPage({ params, searchParams }: PeepRequestPag
       setTimeRemaining(remaining)
       if (remaining <= 0) {
         setRequest(null)
-        setError('This Peep request has expired.')
+        setError('This Proof request has expired.')
       }
     }, 1000)
     return () => window.clearInterval(intervalId)
@@ -108,8 +108,8 @@ export default function PeepRequestPage({ params, searchParams }: PeepRequestPag
 
     try {
       await navigator.share({
-        title: 'Record a Peep for me',
-        text: 'Record a 3-second selfie or a 9-second back-camera Peep for me using this link.',
+        title: 'Record a Proof for me',
+        text: 'Record a 3-second selfie or a 9-second back-camera Proof for me using this link.',
         url: getResponseLink(),
       })
     } catch (shareError) {
@@ -128,13 +128,13 @@ export default function PeepRequestPage({ params, searchParams }: PeepRequestPag
       formData.append('file', blob, blob.type.includes('mp4') ? 'peep.mp4' : 'peep.webm')
       const response = await fetch(`/api/peep-requests/${id}`, { method: 'POST', body: formData })
       const result: { error?: string } = await response.json()
-      if (!response.ok) throw new Error(result.error || 'Could not publish this Peep.')
+      if (!response.ok) throw new Error(result.error || 'Could not publish this Proof.')
 
       setIsCapturing(false)
       router.replace(`/peep/request/${id}`)
       await loadRequest()
     } catch (uploadError) {
-      setError(uploadError instanceof Error ? uploadError.message : 'Could not publish this Peep.')
+      setError(uploadError instanceof Error ? uploadError.message : 'Could not publish this Proof.')
     } finally {
       setIsUploading(false)
     }
@@ -159,11 +159,11 @@ export default function PeepRequestPage({ params, searchParams }: PeepRequestPag
         <header className="text-center">
           <h1 className="flex items-center justify-center gap-2 text-2xl font-semibold">
             <Video className="h-5 w-5 text-red-500" />
-            PEEP REQUEST
+            PROOF REQUEST
           </h1>
           <p className="mt-1 text-sm text-zinc-400">
             {request?.status === 'completed'
-              ? 'Your requested Peep is ready.'
+              ? 'Your requested Proof is ready.'
               : 'Choose a 3-second selfie or a 9-second back-camera video.'}
           </p>
         </header>
@@ -182,7 +182,7 @@ export default function PeepRequestPage({ params, searchParams }: PeepRequestPag
               </div>
               <Button className="w-full max-w-xs" variant="outline" onClick={shareRequestLink}>
                 <Share2 className="mr-2 h-4 w-4" />
-                Share Peep
+                Share Proof
               </Button>
             </>
           ) : request?.status === 'pending' && isResponder ? (
@@ -191,7 +191,7 @@ export default function PeepRequestPage({ params, searchParams }: PeepRequestPag
                 <Video className="h-7 w-7" />
               </div>
               <div className="space-y-2">
-                <h2 className="text-xl font-semibold">Someone requested a Peep</h2>
+                <h2 className="text-xl font-semibold">Someone requested a Proof</h2>
                 <p className="text-sm leading-6 text-zinc-400">
                   Record a 3-second selfie or a 9-second back-camera video. It will be shared through this link and available for 3 hours.
                 </p>
@@ -201,7 +201,7 @@ export default function PeepRequestPage({ params, searchParams }: PeepRequestPag
                 onClick={() => setIsCapturing(true)}
               >
                 <Video className="mr-2 h-4 w-4" />
-                Record a Peep
+                Record a Proof
               </Button>
               <p className="font-mono text-xs text-zinc-500">
                 Link expires in {formatTimeRemaining(timeRemaining ?? 0)}
@@ -215,7 +215,7 @@ export default function PeepRequestPage({ params, searchParams }: PeepRequestPag
               <div className="space-y-2">
                 <h2 className="text-xl font-semibold">Your request link is ready</h2>
                 <p className="text-sm leading-6 text-zinc-400">
-                  Share it with someone. They can record a 3-second selfie or 9-second back-camera Peep, and it will appear here when it is ready.
+                  Share it with someone. They can record a 3-second selfie or 9-second back-camera Proof, and it will appear here when it is ready.
                 </p>
               </div>
               <div className="grid gap-3 sm:grid-cols-2">
@@ -232,7 +232,7 @@ export default function PeepRequestPage({ params, searchParams }: PeepRequestPag
                 </Button>
               </div>
               <p className="font-mono text-xs text-zinc-500">
-                Waiting for a Peep · expires in {formatTimeRemaining(timeRemaining ?? 0)}
+                Waiting for a Proof · expires in {formatTimeRemaining(timeRemaining ?? 0)}
               </p>
             </div>
           ) : error ? (

@@ -409,7 +409,7 @@ export default function EventDetailsPage({ params }: { params: Promise<{ id: str
               </div>
             </div>
 
-            {/* PASS + PEEP exactly as screenshot */}
+            {/* PASS + PROOF exactly as screenshot */}
             <div className="grid grid-cols-2 gap-3">
               <div className="relative group overflow-hidden rounded-xl bg-gradient-to-br from-stone-800/80 to-stone-900/90 border border-amber-500/30 p-4 text-center">
                 <div className="absolute top-0 right-0 w-12 h-12 -mt-3 -mr-3 opacity-20">
@@ -425,7 +425,7 @@ export default function EventDetailsPage({ params }: { params: Promise<{ id: str
               <div className="rounded-xl bg-black/50 border border-amber-500/20 p-4 text-center backdrop-blur-sm relative">
                 <div className="absolute -bottom-8 -left-8 w-20 h-20 bg-amber-500/10 rounded-full blur-xl"></div>
                 <Eye className="h-6 w-6 text-amber-400/80 mx-auto mb-2" />
-                <p className="text-amber-300 font-black text-lg tracking-widest">PEEP</p>
+                <p className="text-amber-300 font-black text-lg tracking-widest">PROOF</p>
                 <p className="text-white/40 text-[10px] uppercase mt-1">sneak preview</p>
                 <div className="flex justify-center gap-1 mt-2">
                   <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse"></span>

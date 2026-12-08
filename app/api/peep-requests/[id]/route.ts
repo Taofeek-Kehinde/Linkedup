@@ -13,7 +13,7 @@ type PeepRequestRouteProps = {
 export async function GET(_request: Request, { params }: PeepRequestRouteProps) {
   const { id } = await params
   if (!UUID_PATTERN.test(id)) {
-    return NextResponse.json({ error: 'Peep request not found.' }, { status: 404 })
+    return NextResponse.json({ error: 'Proof request not found.' }, { status: 404 })
   }
 
   try {
@@ -25,16 +25,16 @@ export async function GET(_request: Request, { params }: PeepRequestRouteProps) 
       .maybeSingle()
 
     if (error) {
-      console.error('Peep request lookup failed:', error)
-      return NextResponse.json({ error: 'Could not load this Peep request.' }, { status: 500 })
+      console.error('Proof request lookup failed:', error)
+      return NextResponse.json({ error: 'Could not load this Proof request.' }, { status: 500 })
     }
     if (!peepRequest) {
-      return NextResponse.json({ error: 'This Peep request is unavailable.' }, { status: 404 })
+      return NextResponse.json({ error: 'This Proof request is unavailable.' }, { status: 404 })
     }
 
     const now = Date.now()
     if (new Date(peepRequest.expires_at).getTime() <= now) {
-      return NextResponse.json({ error: 'This Peep request has expired.' }, { status: 410 })
+      return NextResponse.json({ error: 'This Proof request has expired.' }, { status: 410 })
     }
 
     if (!peepRequest.peep_id) {
@@ -54,11 +54,11 @@ export async function GET(_request: Request, { params }: PeepRequestRouteProps) 
       .maybeSingle()
 
     if (peepError) {
-      console.error('Requested Peep lookup failed:', peepError)
-      return NextResponse.json({ error: 'Could not load this Peep.' }, { status: 500 })
+      console.error('Requested Proof lookup failed:', peepError)
+      return NextResponse.json({ error: 'Could not load this Proof.' }, { status: 500 })
     }
     if (!peep || new Date(peep.expires_at).getTime() <= now) {
-      return NextResponse.json({ error: 'This Peep has expired.' }, { status: 410 })
+      return NextResponse.json({ error: 'This Proof has expired.' }, { status: 410 })
     }
 
     const expiresIn = Math.max(1, Math.floor((new Date(peep.expires_at).getTime() - now) / 1000))
@@ -67,8 +67,8 @@ export async function GET(_request: Request, { params }: PeepRequestRouteProps) 
       .createSignedUrl(peep.storage_path, expiresIn)
 
     if (signedUrlError || !signedVideo?.signedUrl) {
-      console.error('Requested Peep video link creation failed:', signedUrlError)
-      return NextResponse.json({ error: 'Could not load this Peep.' }, { status: 500 })
+      console.error('Requested Proof video link creation failed:', signedUrlError)
+      return NextResponse.json({ error: 'Could not load this Proof.' }, { status: 500 })
     }
 
     return NextResponse.json({
@@ -80,15 +80,15 @@ export async function GET(_request: Request, { params }: PeepRequestRouteProps) 
       headers: { 'Cache-Control': 'private, no-store, max-age=0' },
     })
   } catch (error) {
-    console.error('Peep request retrieval failed:', error)
-    return NextResponse.json({ error: 'Could not load this Peep request.' }, { status: 500 })
+    console.error('Proof request retrieval failed:', error)
+    return NextResponse.json({ error: 'Could not load this Proof request.' }, { status: 500 })
   }
 }
 
 export async function POST(request: NextRequest, { params }: PeepRequestRouteProps) {
   const { id } = await params
   if (!UUID_PATTERN.test(id)) {
-    return NextResponse.json({ error: 'Peep request not found.' }, { status: 404 })
+    return NextResponse.json({ error: 'Proof request not found.' }, { status: 404 })
   }
 
   const contentLength = Number(request.headers.get('content-length'))
@@ -107,14 +107,14 @@ export async function POST(request: NextRequest, { params }: PeepRequestRoutePro
       .maybeSingle()
 
     if (lookupError) {
-      console.error('Peep request lookup failed before upload:', lookupError)
-      return NextResponse.json({ error: 'Could not save your Peep.' }, { status: 500 })
+      console.error('Proof request lookup failed before upload:', lookupError)
+      return NextResponse.json({ error: 'Could not save your Proof.' }, { status: 500 })
     }
     if (!peepRequest || new Date(peepRequest.expires_at).getTime() <= now.getTime()) {
-      return NextResponse.json({ error: 'This Peep request has expired.' }, { status: 410 })
+      return NextResponse.json({ error: 'This Proof request has expired.' }, { status: 410 })
     }
     if (peepRequest.peep_id) {
-      return NextResponse.json({ error: 'A Peep has already been recorded for this link.' }, { status: 409 })
+      return NextResponse.json({ error: 'A Proof has already been recorded for this link.' }, { status: 409 })
     }
 
     const formData = await request.formData()
@@ -147,7 +147,7 @@ export async function POST(request: NextRequest, { params }: PeepRequestRoutePro
       })
 
     if (uploadError) {
-      console.error('Requested Peep video upload failed:', uploadError)
+      console.error('Requested Proof video upload failed:', uploadError)
       return NextResponse.json({ error: 'Could not save your video.' }, { status: 500 })
     }
 
@@ -159,8 +159,8 @@ export async function POST(request: NextRequest, { params }: PeepRequestRoutePro
     })
     if (insertError) {
       const { error: storageCleanupError } = await adminClient.storage.from('peeps').remove([storagePath])
-      if (storageCleanupError) console.error('Failed to clean up an unlisted requested Peep upload:', storageCleanupError)
-      console.error('Requested Peep record creation failed:', insertError)
+      if (storageCleanupError) console.error('Failed to clean up an unlisted requested Proof upload:', storageCleanupError)
+      console.error('Requested Proof record creation failed:', insertError)
       return NextResponse.json({ error: 'Could not save your video.' }, { status: 500 })
     }
 
@@ -175,20 +175,20 @@ export async function POST(request: NextRequest, { params }: PeepRequestRoutePro
 
     if (updateError || !updatedRequest) {
       const { error: deleteError } = await adminClient.from('peeps').delete().eq('id', peepId)
-      if (deleteError) console.error('Failed to clean up an unlinked requested Peep record:', deleteError)
+      if (deleteError) console.error('Failed to clean up an unlinked requested Proof record:', deleteError)
       const { error: storageCleanupError } = await adminClient.storage.from('peeps').remove([storagePath])
-      if (storageCleanupError) console.error('Failed to clean up an unlinked requested Peep video:', storageCleanupError)
+      if (storageCleanupError) console.error('Failed to clean up an unlinked requested Proof video:', storageCleanupError)
 
       if (updateError) {
-        console.error('Requested Peep link update failed:', updateError)
-        return NextResponse.json({ error: 'Could not publish this Peep.' }, { status: 500 })
+        console.error('Requested Proof link update failed:', updateError)
+        return NextResponse.json({ error: 'Could not publish this Proof.' }, { status: 500 })
       }
-      return NextResponse.json({ error: 'A Peep has already been recorded or this request has expired.' }, { status: 409 })
+      return NextResponse.json({ error: 'A Proof has already been recorded or this request has expired.' }, { status: 409 })
     }
 
     return NextResponse.json({ status: 'completed', expiresAt }, { status: 201 })
   } catch (error) {
-    console.error('Requested Peep publishing failed:', error)
-    return NextResponse.json({ error: 'Could not publish this Peep.' }, { status: 500 })
+    console.error('Requested Proof publishing failed:', error)
+    return NextResponse.json({ error: 'Could not publish this Proof.' }, { status: 500 })
   }
 }

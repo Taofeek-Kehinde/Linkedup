@@ -19,7 +19,7 @@ export async function POST(request: NextRequest) {
     if (accessToken) {
       const { data: { user }, error: authError } = await adminClient.auth.getUser(accessToken)
       if (authError) {
-        console.warn('Peep created without an account association because the session could not be verified.')
+        console.warn('Proof created without an account association because the session could not be verified.')
       } else {
         ownerId = user?.id ?? null
       }
@@ -55,7 +55,7 @@ export async function POST(request: NextRequest) {
       })
 
     if (uploadError) {
-      console.error('Peep video upload failed:', uploadError)
+      console.error('Proof video upload failed:', uploadError)
       return NextResponse.json({ error: 'Could not save your video.' }, { status: 500 })
     }
 
@@ -68,14 +68,14 @@ export async function POST(request: NextRequest) {
 
     if (insertError) {
       const { error: cleanupError } = await adminClient.storage.from('peeps').remove([storagePath])
-      if (cleanupError) console.error('Failed to clean up an unlisted Peep upload:', cleanupError)
-      console.error('Peep record creation failed:', insertError)
-      return NextResponse.json({ error: 'Could not publish your Peep.' }, { status: 500 })
+      if (cleanupError) console.error('Failed to clean up an unlisted Proof upload:', cleanupError)
+      console.error('Proof record creation failed:', insertError)
+      return NextResponse.json({ error: 'Could not publish your Proof.' }, { status: 500 })
     }
 
     return NextResponse.json({ id, expiresAt }, { status: 201 })
   } catch (error) {
-    console.error('Peep creation failed:', error)
-    return NextResponse.json({ error: 'Could not publish your Peep.' }, { status: 500 })
+    console.error('Proof creation failed:', error)
+    return NextResponse.json({ error: 'Could not publish your Proof.' }, { status: 500 })
   }
 }
