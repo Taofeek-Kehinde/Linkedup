@@ -680,71 +680,12 @@ const [chats, setChats] = useState<Chat[]>([])
             </div>
           </div>
 
-          <div className="flex w-full justify-end px-4">
-            <div className="relative flex items-center gap-2">
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                className="mt-2 rounded-full border border-primary/30"
-                aria-label="Share event"
-                aria-expanded={isShareMenuOpen}
-                aria-controls="event-share-menu"
-                onClick={() => {
-                  setIsShareMenuOpen((isOpen) => !isOpen)
-                  setShareStatus('')
-                }}
-              >
-                <Share2 className="mr-2 h-4 w-4" />
-                Share event
-              </Button>
-              {isShareMenuOpen && (
-                <div
-                  id="event-share-menu"
-                  className="absolute right-0 top-full z-50 mt-2 w-64 rounded-xl border border-border bg-background p-2 shadow-xl"
-                  role="group"
-                  aria-label="Share event options"
-                >
-                  <button
-                    type="button"
-                    className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm hover:bg-muted"
-                    onClick={() => void handleCopyEventLink()}
-                  >
-                    {shareStatus === 'Event link copied' ? <Check className="h-4 w-4 text-primary" /> : <Copy className="h-4 w-4" />}
-                    Copy event link
-                  </button>
-                  <button
-                    type="button"
-                    className="w-full rounded-lg px-3 py-2 text-left text-sm hover:bg-muted"
-                    onClick={() => void handleNativeShare()}
-                  >
-                    Share with another app
-                  </button>
-                  <button
-                    type="button"
-                    className="w-full rounded-lg px-3 py-2 text-left text-sm hover:bg-muted"
-                    onClick={() => handleSocialShare('whatsapp')}
-                  >
-                    Share on WhatsApp
-                  </button>
-                  <button
-                    type="button"
-                    className="w-full rounded-lg px-3 py-2 text-left text-sm hover:bg-muted"
-                    onClick={() => handleSocialShare('facebook')}
-                  >
-                    Share on Facebook
-                  </button>
-                  {shareStatus && (
-                    <p className="px-3 py-2 text-xs text-muted-foreground" role="status" aria-live="polite">
-                      {shareStatus}
-                    </p>
-                  )}
-                </div>
-              )}
+          <div className="flex w-full justify-end">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:gap-0">
               {event.locations && event.locations.length > 1 && (
                 <Button
                   variant="secondary"
-                  className="mt-2 rounded-full border border-primary/30"
+                  className="mt-2 sm:mt-0 ml-0 sm:ml-3 rounded-full cursor-pointer border border-primary/30"
                   onClick={() => {
                     setActiveSocialFeed(null)
                     setShowChats(false)
@@ -761,17 +702,17 @@ const [chats, setChats] = useState<Chat[]>([])
         </div>
 
         <div className="flex items-center justify-between gap-1 px-2 pb-3 sm:gap-2 sm:px-4">
-          <div className="flex min-w-0 items-center gap-2">
+          <div className="flex min-w-0 items-center gap-2 max-[320px]:gap-1">
             <div className="relative shrink-0">
               <SelfieImage
                 src={currentUser.selfie_url}
                 alt={currentUser.username}
-                className={`h-7 w-7 rounded-full object-cover ring-2 sm:h-8 sm:w-8 ${
+                className={`h-7 w-7 rounded-full object-cover ring-2 sm:h-8 sm:w-8 max-[320px]:h-6 max-[320px]:w-6 ${
                   currentUserHasCandyCrown
                     ? 'ring-red-500 shadow-[0_0_12px_rgba(239,68,68,0.85)]'
                     : 'ring-primary'
                 }`}
-                fallbackClassName={`flex h-7 w-7 items-center justify-center overflow-hidden rounded-full bg-linear-to-br from-primary/20 to-secondary/20 ring-2 sm:h-8 sm:w-8 ${
+                fallbackClassName={`flex h-7 w-7 items-center justify-center overflow-hidden rounded-full bg-linear-to-br from-primary/20 to-secondary/20 ring-2 sm:h-8 sm:w-8 max-[320px]:h-6 max-[320px]:w-6 ${
                   currentUserHasCandyCrown
                     ? 'ring-red-500 shadow-[0_0_12px_rgba(239,68,68,0.85)]'
                     : 'ring-primary'
@@ -781,36 +722,95 @@ const [chats, setChats] = useState<Chat[]>([])
                 <Crown className="absolute -top-2 left-1/2 h-3.5 w-3.5 -translate-x-1/2 fill-amber-300 text-amber-300 drop-shadow-[0_0_6px_rgba(239,68,68,0.95)]" />
               )}
             </div>
-            <p className="w-fit min-w-[4rem] max-w-[40vw] shrink-0 break-words text-sm font-semibold text-foreground" title={currentUser.username}>
+            <p className="w-fit min-w-[4rem] max-w-[40vw] shrink-0 break-words text-sm font-semibold text-foreground max-[320px]:min-w-0 max-[320px]:max-w-[24vw] max-[320px]:text-xs" title={currentUser.username}>
               {currentUser.username}
             </p>
           </div>
 
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="relative flex shrink-0 items-center gap-2 max-[320px]:gap-1">
             <Button
               variant="ghost"
               size="icon"
               aria-label="Refresh page"
               title="Refresh page"
-              className="h-10 w-10 rounded-full border-2 border-red-500 bg-[#001a18] hover:bg-[#002522] sm:h-12 sm:w-12"
+              className="h-10 w-10 rounded-full border-2 border-red-500 bg-[#001a18] hover:bg-[#002522] sm:h-12 sm:w-12 max-[320px]:h-7 max-[320px]:w-7"
               onClick={() => window.location.reload()}
             >
-              <RefreshCw className="h-6 w-6 text-slate-400" />
+              <RefreshCw className="h-6 w-6 text-slate-400 max-[320px]:h-4 max-[320px]:w-4" />
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              aria-label="Share event"
+              title="Share event"
+              aria-expanded={isShareMenuOpen}
+              aria-controls="event-share-menu"
+              className="h-10 w-10 rounded-full border-2 border-red-500 bg-[#001a18] hover:bg-[#002522] sm:h-12 sm:w-12 max-[320px]:h-7 max-[320px]:w-7"
+              onClick={() => {
+                setIsShareMenuOpen((isOpen) => !isOpen)
+                setShareStatus('')
+              }}
+            >
+              <Share2 className="h-6 w-6 text-slate-400 max-[320px]:h-4 max-[320px]:w-4" />
             </Button>
             <div
-              className="flex min-h-10 items-center gap-1.5 rounded-full border-2 border-red-500 bg-[#001a18] px-3 sm:min-h-12 sm:gap-2 sm:px-5"
+              className="flex min-h-10 items-center gap-1.5 rounded-full border-2 border-red-500 bg-[#001a18] px-3 sm:min-h-12 sm:gap-2 sm:px-5 max-[320px]:min-h-7 max-[320px]:gap-1 max-[320px]:px-2"
               aria-label={`${userCount} ${userCount === 1 ? 'person' : 'people'} here: ${crowdStatus}`}
               title={`${userCount} ${userCount === 1 ? 'person' : 'people'} here`}
             >
               <span className="flex items-center gap-0.5 text-teal-400 sm:gap-1" aria-hidden="true">
                 {Array.from({ length: crowdFlameCount }, (_, index) => (
-                  <Flame key={index} className="h-6 w-6 fill-current sm:h-7 sm:w-7" />
+                  <Flame key={index} className="h-6 w-6 fill-current sm:h-7 sm:w-7 max-[320px]:h-4 max-[320px]:w-4" />
                 ))}
               </span>
-              <span className={`whitespace-nowrap text-sm font-extrabold leading-tight tracking-wide sm:text-base ${crowdTextStyle}`}>
+              <span className={`whitespace-nowrap text-sm font-extrabold leading-tight tracking-wide sm:text-base max-[320px]:text-[10px] ${crowdTextStyle}`}>
                 {crowdStatus}
               </span>
             </div>
+            {isShareMenuOpen && (
+              <div
+                id="event-share-menu"
+                className="absolute right-0 top-full z-50 mt-2 w-64 max-w-[calc(100vw-1rem)] rounded-xl border border-border bg-background p-2 shadow-xl"
+                role="group"
+                aria-label="Share event options"
+              >
+                <button
+                  type="button"
+                  className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm hover:bg-muted"
+                  onClick={() => void handleCopyEventLink()}
+                >
+                  {shareStatus === 'Event link copied' ? <Check className="h-4 w-4 text-primary" /> : <Copy className="h-4 w-4" />}
+                  Copy event link
+                </button>
+                <button
+                  type="button"
+                  className="w-full rounded-lg px-3 py-2 text-left text-sm hover:bg-muted"
+                  onClick={() => void handleNativeShare()}
+                >
+                  Share with another app
+                </button>
+                <button
+                  type="button"
+                  className="w-full rounded-lg px-3 py-2 text-left text-sm hover:bg-muted"
+                  onClick={() => handleSocialShare('whatsapp')}
+                >
+                  Share on WhatsApp
+                </button>
+                <button
+                  type="button"
+                  className="w-full rounded-lg px-3 py-2 text-left text-sm hover:bg-muted"
+                  onClick={() => handleSocialShare('facebook')}
+                >
+                  Share on Facebook
+                </button>
+                {shareStatus && (
+                  <p className="px-3 py-2 text-xs text-muted-foreground" role="status" aria-live="polite">
+                    {shareStatus}
+                  </p>
+                )}
+              </div>
+            )}
           </div>
         </div>
         {event.locations && event.locations.length > 1 && currentUser.location && (
