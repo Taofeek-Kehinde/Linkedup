@@ -170,7 +170,7 @@ export default function AdminPage() {
       setUrl(result.url)
       setIsSaved(true)
       setError(null)
-      setNotice('Scheduled link saved. It will only be available Saturday from 7:00 to 8:00 PM Africa/Lagos.')
+      setNotice('Scheduled link saved. It will only be available Sunday from 3:00 to 4:00 PM Africa/Lagos.')
       window.setTimeout(() => setIsSaved(false), 2000)
     } catch (saveError) {
       setError(saveError instanceof Error ? saveError.message : 'Could not save URL.')
@@ -362,12 +362,12 @@ export default function AdminPage() {
             <div className="space-y-2">
               <Label htmlFor="redirect-url" className="text-zinc-300 flex items-center gap-2">
                 <ExternalLink className="h-4 w-4" />
-                Saturday scheduled URL
+                Sunday scheduled URL
               </Label>
               <Input
                 id="redirect-url"
                 type="url"
-                placeholder="https://example.com/saturday"
+                placeholder="https://example.com/sunday"
                 value={url}
                 onChange={(e) => {
                   setUrl(e.target.value)
@@ -378,7 +378,7 @@ export default function AdminPage() {
                 autoFocus
               />
               <p className="text-xs text-zinc-500">
-                Saving does not activate this link. It becomes available every Saturday from 7:00 to 8:00 PM Africa/Lagos.
+                Saving does not activate this link. It becomes available every Sunday from 3:00 to 4:00 PM Africa/Lagos.
               </p>
             </div>
             <div className="flex gap-2">

@@ -8,8 +8,8 @@ export function SplashScreen() {
   const [isExiting, setIsExiting] = useState(false)
 
   useEffect(() => {
-    const exitTimeout = window.setTimeout(() => setIsExiting(true), 3700)
-    const hideTimeout = window.setTimeout(() => setIsVisible(false), 4000)
+    const exitTimeout = window.setTimeout(() => setIsExiting(true), 2700)
+    const hideTimeout = window.setTimeout(() => setIsVisible(false), 3000)
     return () => {
       window.clearTimeout(exitTimeout)
       window.clearTimeout(hideTimeout)
@@ -34,8 +34,8 @@ export function SplashScreen() {
           className="splash-screen__logo"
         />
         <div className="splash-screen__title" aria-hidden="true">
-          <span className="splash-screen__typed splash-screen__typed--title">SWAP CANDIES</span>
-          <span className="splash-screen__typed splash-screen__typed--tagline">MAKE FRIENDS</span>
+          <span className="splash-screen__typed splash-screen__typed--title">SWAP CANDIES AT EVENTS</span>
+          <span className="splash-screen__typed splash-screen__typed--tagline">MAKE NEW FRIENDS</span>
         </div>
       </div>
     </div>

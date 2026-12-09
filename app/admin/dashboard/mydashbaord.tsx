@@ -270,7 +270,7 @@ export default function MyDashboard() {
             onClick={handleClockClick}
             type="button"
             disabled={!isStageActive}
-            aria-label={isStageActive ? "Open live stage link" : "Countdown to Saturday at 7 PM"}
+            aria-label={isStageActive ? "Open live stage link" : "Countdown to Sunday at 3 PM"}
           >
             <span className={styles.ringArc} aria-hidden="true" />
             <span className={styles.stagePhoto} aria-hidden="true">

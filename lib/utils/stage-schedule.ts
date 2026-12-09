@@ -3,7 +3,8 @@ export const STAGE_WINDOW_MS = 60 * 60 * 1000;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const WEEK_MS = 7 * DAY_MS;
-const STAGE_DAY = 6;
+const STAGE_DAY = 0;
+const STAGE_HOUR = 15;
 
 type ZonedParts = {
   year: number;
@@ -70,24 +71,24 @@ function zonedDateTimeToTimestamp(
 export function getStageSchedule(now: Date) {
   const localNow = getZonedParts(now, STAGE_TIME_ZONE);
   const localMidnightAsUtc = Date.UTC(localNow.year, localNow.month - 1, localNow.day);
-  const daysUntilSaturday = (STAGE_DAY - new Date(localMidnightAsUtc).getUTCDay() + 7) % 7;
-  let saturdayAsUtc = localMidnightAsUtc + daysUntilSaturday * DAY_MS;
+  const daysUntilSunday = (STAGE_DAY - new Date(localMidnightAsUtc).getUTCDay() + 7) % 7;
+  let sundayAsUtc = localMidnightAsUtc + daysUntilSunday * DAY_MS;
 
   let scheduledStartAt = zonedDateTimeToTimestamp(
-    new Date(saturdayAsUtc).getUTCFullYear(),
-    new Date(saturdayAsUtc).getUTCMonth() + 1,
-    new Date(saturdayAsUtc).getUTCDate(),
-    19,
+    new Date(sundayAsUtc).getUTCFullYear(),
+    new Date(sundayAsUtc).getUTCMonth() + 1,
+    new Date(sundayAsUtc).getUTCDate(),
+    STAGE_HOUR,
     STAGE_TIME_ZONE,
   );
 
   if (scheduledStartAt + STAGE_WINDOW_MS <= now.getTime()) {
-    saturdayAsUtc += WEEK_MS;
+    sundayAsUtc += WEEK_MS;
     scheduledStartAt = zonedDateTimeToTimestamp(
-      new Date(saturdayAsUtc).getUTCFullYear(),
-      new Date(saturdayAsUtc).getUTCMonth() + 1,
-      new Date(saturdayAsUtc).getUTCDate(),
-      19,
+      new Date(sundayAsUtc).getUTCFullYear(),
+      new Date(sundayAsUtc).getUTCMonth() + 1,
+      new Date(sundayAsUtc).getUTCDate(),
+      STAGE_HOUR,
       STAGE_TIME_ZONE,
     );
   }

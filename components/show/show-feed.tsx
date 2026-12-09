@@ -10,6 +10,7 @@ import Image from 'next/image'
 import { UserCard, SelfieImage } from '@/components/show/user-card'
 import { ChatList } from '@/components/chat/chat-list'
 import { SocialVideoFeed } from '@/components/show/social-video-feed'
+import { QrCodeReader } from '@/components/qr-code-reader'
 
 import type { Event, EventUser, UserSession, Chat } from '@/lib/types'
 
@@ -54,6 +55,7 @@ export function ShowFeed({ event, currentUser, session }: ShowFeedProps) {
   const [qrAttendees, setQrAttendees] = useState<QrAttendee[]>([])
   const [isLoadingQrAttendees, setIsLoadingQrAttendees] = useState(false)
   const [qrAttendeesError, setQrAttendeesError] = useState<string | null>(null)
+  const [qrScanError, setQrScanError] = useState<string | null>(null)
 
   const [hostUser, setHostUser] = useState<EventUser | null>(null)
 
@@ -310,6 +312,29 @@ const [chats, setChats] = useState<Chat[]>([])
     )
     setIsLoadingQrAttendees(false)
   }, [event.id, currentUser.id, loadBlockedRelations])
+
+  function handleVenueQrScan(contents: string) {
+    let scannedUrl: URL
+    try {
+      scannedUrl = new URL(contents)
+    } catch {
+      setQrScanError('That QR code is not a valid event check-in code. Please scan the QR code at this event.')
+      return
+    }
+
+    const scannedEventCode = scannedUrl.searchParams.get('code')?.toUpperCase()
+    if (
+      scannedUrl.pathname !== '/join'
+      || scannedUrl.searchParams.get('source') !== 'qr'
+      || scannedEventCode !== event.event_code.toUpperCase()
+    ) {
+      setQrScanError('That QR code is for a different event. Please scan this event’s QR code.')
+      return
+    }
+
+    setQrScanError(null)
+    router.push(`/join?code=${encodeURIComponent(event.event_code)}&source=qr`)
+  }
 
   useEffect(() => {
     async function loadHost() {
@@ -844,52 +869,73 @@ const [chats, setChats] = useState<Chat[]>([])
             </Button>
           </div>
 
-          <div className="p-4 space-y-3 overflow-y-auto">
-            <div className="space-y-2">
-              {qrAttendeesError ? (
-                <p className="text-sm text-destructive" role="alert">{qrAttendeesError}</p>
-              ) : isLoadingQrAttendees ? (
-                <p className="text-sm text-muted-foreground">Loading QR attendees...</p>
-              ) : qrAttendees.length === 0 ? (
-                <p className="text-sm text-muted-foreground">No one has joined by scanning this event&apos;s QR code yet.</p>
-              ) : (
-                qrAttendees.map((attendee) => (
-                  <div
-                    key={attendee.id}
-                    className="flex items-center justify-between gap-3 rounded-xl border border-border/50 bg-card/50 p-3"
-                  >
-                    <div className="flex min-w-0 items-center gap-3">
-                      <SelfieImage
-                        src={attendee.selfie_url}
-                        alt={attendee.username}
-                        className="h-10 w-10 rounded-full object-cover"
-                        fallbackClassName="flex h-10 w-10 items-center justify-center rounded-full bg-muted/50"
-                      />
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-2">
-                          <span className="truncate font-semibold">{attendee.username}</span>
-                          {attendee.id === currentUser.id && (
-                            <span className="text-xs text-muted-foreground">You</span>
-                          )}
-                        </div>
-                        {attendee.location && (
-                          <div className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
-                            <MapPin className="h-3 w-3" />
-                            {attendee.location}
-                          </div>
+          {qrAttendeesError ? (
+            <div className="p-4">
+              <p className="text-sm text-destructive" role="alert">{qrAttendeesError}</p>
+            </div>
+          ) : isLoadingQrAttendees ? (
+            <div className="p-4">
+              <p className="text-sm text-muted-foreground">Loading QR attendees...</p>
+            </div>
+          ) : qrAttendees.length === 0 ? (
+            <div className="flex flex-1 flex-col p-4">
+              <p className="text-sm text-muted-foreground">People who are PRESENT at the EVENT venue.</p>
+              <div className="flex flex-1 flex-col items-center justify-center gap-6 py-6 text-center">
+                <div className="max-w-md space-y-3">
+                  <h3 className="text-2xl font-bold">Be the first to join in!</h3>
+                  <p className="text-sm text-muted-foreground">
+                    Are you at the location? Scan the QR code at the event venue to check in physically.
+                  </p>
+                </div>
+                <div className="w-full max-w-sm">
+                  <QrCodeReader
+                    onScan={handleVenueQrScan}
+                    title="Scan the event QR code"
+                    description="Use your camera to scan the QR code at this event."
+                    scanButtonLabel="TAP TO SCAN QR"
+                  />
+                </div>
+                {qrScanError && <p className="text-sm text-destructive" role="alert">{qrScanError}</p>}
+              </div>
+            </div>
+          ) : (
+            <div className="p-4 space-y-3 overflow-y-auto">
+              {qrAttendees.map((attendee) => (
+                <div
+                  key={attendee.id}
+                  className="flex items-center justify-between gap-3 rounded-xl border border-border/50 bg-card/50 p-3"
+                >
+                  <div className="flex min-w-0 items-center gap-3">
+                    <SelfieImage
+                      src={attendee.selfie_url}
+                      alt={attendee.username}
+                      className="h-10 w-10 rounded-full object-cover"
+                      fallbackClassName="flex h-10 w-10 items-center justify-center rounded-full bg-muted/50"
+                    />
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <span className="truncate font-semibold">{attendee.username}</span>
+                        {attendee.id === currentUser.id && (
+                          <span className="text-xs text-muted-foreground">You</span>
                         )}
                       </div>
+                      {attendee.location && (
+                        <div className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
+                          <MapPin className="h-3 w-3" />
+                          {attendee.location}
+                        </div>
+                      )}
                     </div>
-                    {attendee.id !== currentUser.id && (
-                      <Button variant="secondary" onClick={() => handleStartChat(attendee)}>
-                        Proof
-                      </Button>
-                    )}
                   </div>
-                ))
-              )}
+                  {attendee.id !== currentUser.id && (
+                    <Button variant="secondary" onClick={() => handleStartChat(attendee)}>
+                      Proof
+                    </Button>
+                  )}
+                </div>
+              ))}
             </div>
-          </div>
+          )}
         </div>
       ) : showLocations ? (
         <div className="flex-1 flex flex-col">

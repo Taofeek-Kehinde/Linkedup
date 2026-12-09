@@ -8,6 +8,13 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 
 const SCANNER_ELEMENT_ID = 'live-events-qr-scanner'
 
+interface QrCodeReaderProps {
+  onScan?: (contents: string) => void
+  title?: string
+  description?: string
+  scanButtonLabel?: string
+}
+
 async function createQrScanner() {
   const { Html5Qrcode, Html5QrcodeSupportedFormats } = await import('html5-qrcode')
   return new Html5Qrcode(SCANNER_ELEMENT_ID, {
@@ -16,7 +23,12 @@ async function createQrScanner() {
   })
 }
 
-export function QrCodeReader() {
+export function QrCodeReader({
+  onScan,
+  title = 'Scan a QR code',
+  description = 'Scan a QR code at the venue to see its contents.',
+  scanButtonLabel = 'SCAN QR at the VENUE',
+}: QrCodeReaderProps) {
   const scannerRef = useRef<Html5Qrcode | null>(null)
   const hasScannedRef = useRef(false)
   const [isStarting, setIsStarting] = useState(false)
@@ -77,6 +89,7 @@ export function QrCodeReader() {
           if (hasScannedRef.current) return
           hasScannedRef.current = true
           setContents(decodedContents)
+          onScan?.(decodedContents)
           void stopCameraScanner()
         },
         () => {},
@@ -117,10 +130,10 @@ export function QrCodeReader() {
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <ScanLine className="h-5 w-5 text-primary" />
-          Scan a QR code
+          {title}
         </CardTitle>
         <CardDescription>
-          Scan a QR code at the venue to see its contents.
+          {description}
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
@@ -143,13 +156,13 @@ export function QrCodeReader() {
             disabled={isBusy}
           >
             <Camera className="mr-2 h-4 w-4" />
-            {isStarting ? 'Starting camera...' : isScanning ? 'Stop scanning' : 'SCAN QR at the VENUE'}
+            {isStarting ? 'Starting camera...' : isScanning ? 'Stop scanning' : scanButtonLabel}
           </Button>
         </div>
 
         {error && <p className="text-center text-sm text-destructive" role="alert">{error}</p>}
 
-        {contents !== null && (
+        {!onScan && contents !== null && (
           <div className="space-y-2 rounded-lg border border-border/50 bg-muted/30 p-4">
             <div className="flex items-center justify-between gap-3">
               <p className="text-sm font-medium">QR code contents</p>
