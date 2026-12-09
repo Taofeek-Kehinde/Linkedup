@@ -27,7 +27,7 @@ interface BlockedUserRelation {
 
 const BLOCKED_USERS_CACHE_DURATION_MS = 30_000
 
-interface CompletedCandyUser {
+interface QrAttendee {
   id: string
   username: string
   selfie_url: string | null
@@ -50,10 +50,10 @@ export function ShowFeed({ event, currentUser, session }: ShowFeedProps) {
 
   const [showLocations, setShowLocations] = useState(false)
 
-  const [showCrown, setShowCrown] = useState(false)
-  const [completedUsers, setCompletedUsers] = useState<CompletedCandyUser[]>([])
-  const [isLoadingCompletedUsers, setIsLoadingCompletedUsers] = useState(false)
-  const [completedUsersError, setCompletedUsersError] = useState<string | null>(null)
+  const [showQrAttendees, setShowQrAttendees] = useState(false)
+  const [qrAttendees, setQrAttendees] = useState<QrAttendee[]>([])
+  const [isLoadingQrAttendees, setIsLoadingQrAttendees] = useState(false)
+  const [qrAttendeesError, setQrAttendeesError] = useState<string | null>(null)
 
   const [hostUser, setHostUser] = useState<EventUser | null>(null)
 
@@ -133,7 +133,7 @@ const [chats, setChats] = useState<Chat[]>([])
     }
   }, [event.id, currentUser.id])
 
-  async function handleStartChat(targetUser: EventUser): Promise<boolean> {
+  async function handleStartChat(targetUser: Pick<EventUser, 'id'>): Promise<boolean> {
     const blockedRelations = await loadBlockedRelations()
     if (!blockedRelations) return false
     const blockedRelation = blockedRelations.find((relation) =>
@@ -265,16 +265,14 @@ const [chats, setChats] = useState<Chat[]>([])
     })
 
     const visibleUsers = (data || []).filter((user) => !hiddenIds.has(user.id))
-    const homeUsers = visibleUsers.filter((user) => !user.candy_completed_at)
-
     setBlockedIds(hiddenIds)
-    setUsers(homeUsers)
+    setUsers(visibleUsers)
     setUserCount(visibleUsers.length + 1)
   }, [event.id, currentUser.id, loadBlockedRelations])
 
-  const loadCompletedUsers = useCallback(async () => {
-    setIsLoadingCompletedUsers(true)
-    setCompletedUsersError(null)
+  const loadQrAttendees = useCallback(async () => {
+    setIsLoadingQrAttendees(true)
+    setQrAttendeesError(null)
 
     const supabase = createClient()
     const { data, error } = await supabase
@@ -282,20 +280,20 @@ const [chats, setChats] = useState<Chat[]>([])
       .select('id, username, selfie_url, location')
       .eq('event_id', event.id)
       .eq('is_active', true)
-      .not('candy_completed_at', 'is', null)
-      .order('candy_completed_at', { ascending: false })
+      .eq('joined_via_qr', true)
+      .order('created_at', { ascending: false })
 
     if (error) {
-      console.error('Could not load candy game completions:', error)
-      setCompletedUsersError('Could not load completed players.')
-      setIsLoadingCompletedUsers(false)
+      console.error('Could not load QR attendees:', error)
+      setQrAttendeesError('Could not load people who joined by QR code.')
+      setIsLoadingQrAttendees(false)
       return
     }
 
     const blockedRelations = await loadBlockedRelations()
     if (!blockedRelations) {
-      setCompletedUsersError('Could not verify who is visible in the Crown.')
-      setIsLoadingCompletedUsers(false)
+      setQrAttendeesError('Could not verify which QR attendees are visible.')
+      setIsLoadingQrAttendees(false)
       return
     }
 
@@ -305,12 +303,12 @@ const [chats, setChats] = useState<Chat[]>([])
       hiddenIds.add(relation.blocked_id)
     }
 
-    setCompletedUsers(
-      ((data ?? []) as CompletedCandyUser[]).filter(
-        (completedUser) => completedUser.id === currentUser.id || !hiddenIds.has(completedUser.id),
+    setQrAttendees(
+      ((data ?? []) as QrAttendee[]).filter(
+        (attendee) => attendee.id === currentUser.id || !hiddenIds.has(attendee.id),
       ),
     )
-    setIsLoadingCompletedUsers(false)
+    setIsLoadingQrAttendees(false)
   }, [event.id, currentUser.id, loadBlockedRelations])
 
   useEffect(() => {
@@ -404,7 +402,7 @@ const [chats, setChats] = useState<Chat[]>([])
         { event: '*', schema: 'public', table: 'event_users', filter: `event_id=eq.${event.id}` },
         () => {
           void loadUsers()
-          if (showCrown) void loadCompletedUsers()
+          if (showQrAttendees) void loadQrAttendees()
         }
       )
       .subscribe((status) => {
@@ -424,7 +422,7 @@ const [chats, setChats] = useState<Chat[]>([])
       document.removeEventListener('visibilitychange', syncUsersWhenVisible)
       supabase.removeChannel(channel)
     }
-  }, [event.id, loadUsers, loadCompletedUsers, showCrown])
+  }, [event.id, loadUsers, loadQrAttendees, showQrAttendees])
 
   useEffect(() => {
     if (users.length > 0 && currentIndex >= users.length) {
@@ -433,9 +431,9 @@ const [chats, setChats] = useState<Chat[]>([])
   }, [users.length, currentIndex])
 
   useEffect(() => {
-    if (!showCrown) return
-    void loadCompletedUsers()
-  }, [showCrown, loadCompletedUsers])
+    if (!showQrAttendees) return
+    void loadQrAttendees()
+  }, [showQrAttendees, loadQrAttendees])
 
   const broadcastMsgIdsRef = useRef<Set<string>>(new Set())
 
@@ -689,7 +687,7 @@ const [chats, setChats] = useState<Chat[]>([])
                   onClick={() => {
                     setActiveSocialFeed(null)
                     setShowChats(false)
-                    setShowCrown(false)
+                    setShowQrAttendees(false)
                     setShowLocations(true)
                   }}
                 >
@@ -833,62 +831,60 @@ const [chats, setChats] = useState<Chat[]>([])
           onTalk={handleTalkToPostOwner}
           onClose={() => setActiveSocialFeed(null)}
         />
-      ) : showCrown ? (
+      ) : showQrAttendees ? (
         <div className="flex-1 flex flex-col">
           <div className="p-4 border-b border-border/50 bg-background/80 backdrop-blur sticky top-0 z-10 flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <Crown className="h-4 w-4 text-amber-300" />
-              <h2 className="font-bold text-amber-300">CROWN</h2>
-              <span className="text-xs text-muted-foreground">
-                ({completedUsers.length})
-              </span>
+              <MapPin className="h-4 w-4 text-primary" />
+              <h2 className="font-bold">QR attendees</h2>
+              <span className="text-xs text-muted-foreground">({qrAttendees.length})</span>
             </div>
-            <Button variant="ghost" onClick={() => setShowCrown(false)}>
+            <Button variant="ghost" onClick={() => setShowQrAttendees(false)}>
               Close
             </Button>
           </div>
 
           <div className="p-4 space-y-3 overflow-y-auto">
             <div className="space-y-2">
-              {completedUsersError ? (
-                <p className="text-sm text-destructive" role="alert">{completedUsersError}</p>
-              ) : isLoadingCompletedUsers ? (
-                <p className="text-sm text-muted-foreground">Loading completed players...</p>
-              ) : completedUsers.length === 0 ? (
-                <p className="text-sm text-muted-foreground">No players have completed the candy game yet.</p>
+              {qrAttendeesError ? (
+                <p className="text-sm text-destructive" role="alert">{qrAttendeesError}</p>
+              ) : isLoadingQrAttendees ? (
+                <p className="text-sm text-muted-foreground">Loading QR attendees...</p>
+              ) : qrAttendees.length === 0 ? (
+                <p className="text-sm text-muted-foreground">No one has joined by scanning this event&apos;s QR code yet.</p>
               ) : (
-                completedUsers.map((completedUser) => (
+                qrAttendees.map((attendee) => (
                   <div
-                    key={completedUser.id}
-                    className="flex items-center gap-3 rounded-xl border border-red-500/40 bg-red-950/20 p-3 shadow-[0_0_18px_rgba(239,68,68,0.2)]"
+                    key={attendee.id}
+                    className="flex items-center justify-between gap-3 rounded-xl border border-border/50 bg-card/50 p-3"
                   >
-                    <div className="relative mt-2 shrink-0">
+                    <div className="flex min-w-0 items-center gap-3">
                       <SelfieImage
-                        src={completedUser.selfie_url}
-                        alt={completedUser.username}
-                        className="h-10 w-10 rounded-full object-cover ring-2 ring-red-500 shadow-[0_0_16px_rgba(239,68,68,0.85)]"
-                        fallbackClassName="flex h-10 w-10 items-center justify-center rounded-full bg-red-950/50 ring-2 ring-red-500 shadow-[0_0_16px_rgba(239,68,68,0.85)]"
+                        src={attendee.selfie_url}
+                        alt={attendee.username}
+                        className="h-10 w-10 rounded-full object-cover"
+                        fallbackClassName="flex h-10 w-10 items-center justify-center rounded-full bg-muted/50"
                       />
-                      <Crown
-                        className="absolute -top-3 left-1/2 h-4 w-4 -translate-x-1/2 fill-amber-300 text-amber-300 drop-shadow-[0_0_7px_rgba(239,68,68,0.95)]"
-                        role="img"
-                        aria-label="Candy game completed"
-                      />
-                    </div>
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-2">
-                        <span className="truncate font-semibold">{completedUser.username}</span>
-                        {completedUser.id === currentUser.id && (
-                          <span className="text-xs text-muted-foreground">You</span>
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2">
+                          <span className="truncate font-semibold">{attendee.username}</span>
+                          {attendee.id === currentUser.id && (
+                            <span className="text-xs text-muted-foreground">You</span>
+                          )}
+                        </div>
+                        {attendee.location && (
+                          <div className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
+                            <MapPin className="h-3 w-3" />
+                            {attendee.location}
+                          </div>
                         )}
                       </div>
-                      {completedUser.location && (
-                        <div className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
-                          <MapPin className="h-3 w-3" />
-                          {completedUser.location}
-                        </div>
-                      )}
                     </div>
+                    {attendee.id !== currentUser.id && (
+                      <Button variant="secondary" onClick={() => handleStartChat(attendee)}>
+                        Proof
+                      </Button>
+                    )}
                   </div>
                 ))
               )}
@@ -981,12 +977,12 @@ const [chats, setChats] = useState<Chat[]>([])
       <div className="sticky bottom-0 z-40 bg-background/80 backdrop-blur-lg border-t border-border/50">
         <div className="grid grid-cols-5 gap-1 px-2 py-2 sm:px-4">
           <Button
-            variant={!showChats && !showCrown && !showLocations && !activeSocialFeed ? 'secondary' : 'ghost'}
+            variant={!showChats && !showQrAttendees && !showLocations && !activeSocialFeed ? 'secondary' : 'ghost'}
             className="flex h-auto min-w-0 flex-col items-center justify-center gap-1 rounded-xl px-0 py-2 sm:px-1"
             onClick={() => {
               setActiveSocialFeed(null)
               setShowChats(false)
-              setShowCrown(false)
+              setShowQrAttendees(false)
               setShowLocations(false)
               setCurrentIndex(0)
             }}
@@ -1000,7 +996,7 @@ const [chats, setChats] = useState<Chat[]>([])
             className="relative flex h-auto min-w-0 flex-col items-center justify-center gap-1 rounded-xl px-0 py-2 sm:px-1"
             onClick={() => {
               setActiveSocialFeed(null)
-              setShowCrown(false)
+              setShowQrAttendees(false)
               setShowLocations(false)
               setShowChats((current) => !current)
               if (unreadCount > 0) setUnreadCount(0)
@@ -1014,21 +1010,21 @@ const [chats, setChats] = useState<Chat[]>([])
           </Button>
 
           <Button
-            variant={showCrown ? 'secondary' : 'ghost'}
+            variant={showQrAttendees ? 'secondary' : 'ghost'}
             className={`flex h-auto min-w-0 flex-col items-center justify-center gap-1 rounded-xl px-0 py-2 sm:px-1 ${
-              showCrown ? 'border border-primary/30 bg-primary/5 text-primary hover:bg-primary/10' : ''
+              showQrAttendees ? 'border border-primary/30 bg-primary/5 text-primary hover:bg-primary/10' : ''
             }`}
-            aria-pressed={showCrown}
+            aria-pressed={showQrAttendees}
             onClick={() => {
               setActiveSocialFeed(null)
-              setShowCrown(true)
+              setShowQrAttendees(true)
               setShowLocations(false)
               setShowChats(false)
             }}
-            title="View candy game completions"
+            title="View attendees who joined by QR code"
           >
-            <Crown className="h-5 w-5" />
-            <span className="w-full truncate text-[9px] font-medium leading-tight sm:text-[10px]">CROWN</span>
+            <MapPin className="h-5 w-5" />
+            <span className="w-full truncate text-[9px] font-medium leading-tight sm:text-[10px]">LOCATION</span>
           </Button>
 
           <Button
@@ -1036,7 +1032,7 @@ const [chats, setChats] = useState<Chat[]>([])
             className="flex h-auto min-w-0 flex-col items-center justify-center gap-1 rounded-xl px-0 py-2 sm:px-1"
             onClick={() => {
               setShowChats(false)
-              setShowCrown(false)
+              setShowQrAttendees(false)
               setShowLocations(false)
               setActiveSocialFeed('dump')
             }}
@@ -1050,7 +1046,7 @@ const [chats, setChats] = useState<Chat[]>([])
             className="flex h-auto min-w-0 flex-col items-center justify-center gap-1 rounded-xl px-0 py-2 sm:px-1"
             onClick={() => {
               setShowChats(false)
-              setShowCrown(false)
+              setShowQrAttendees(false)
               setShowLocations(false)
               setActiveSocialFeed('shop')
             }}
