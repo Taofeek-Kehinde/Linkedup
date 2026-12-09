@@ -129,7 +129,7 @@ export function ChatList({ chats, currentUser, eventId, event, onClose, onChatSe
       <div className="p-4 border-b border-border/50">
         <div className="flex items-center justify-between">
           <h2 className="text-lg font-semibold text-foreground">Your Chats</h2>
-          <Button variant="ghost" size="icon" onClick={onClose}>
+          <Button variant="ghost" size="icon" aria-label="Close chats" onClick={onClose}>
             <X className="h-5 w-5" />
           </Button>
         </div>

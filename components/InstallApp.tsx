@@ -148,26 +148,13 @@ export default function InstallApp() {
 
     return (
         <button
+            type="button"
             onClick={installApp}
-            className="
-  fixed
-  bottom-5
-  right-5
-  bg-black
-  text-white
-  px-5
-  py-3
-  rounded-full
-  shadow-lg
-  z-50
-  flex
-  items-center
-  gap-2
-  "
+            aria-label="Install CandySwap"
+            className="fixed bottom-5 right-5 z-50 inline-flex items-center gap-1.5 rounded-full border border-white/40 bg-black/70 px-2.5 py-1 text-[8px] font-medium uppercase tracking-wide text-white shadow-sm backdrop-blur transition-colors hover:border-white/70 hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
         >
-            <Download size={20} />
-
-            Install TalkingStage
+            <Download size={11} strokeWidth={1.75} aria-hidden="true" />
+            INSTALL CANDYSWAP
         </button>
     );
 

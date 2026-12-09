@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useState } from 'react'
-import { MessageCircle, SkipForward, Video } from 'lucide-react'
+import { MessageCircle, SkipForward, Video, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
 
@@ -121,7 +121,9 @@ export function SocialVideoFeed({
             </p>
           </div>
         </div>
-        <Button variant="ghost" size="sm" onClick={onClose}>Close</Button>
+        <Button variant="ghost" size="icon" aria-label="Close feed" onClick={onClose}>
+          <X className="h-4 w-4" />
+        </Button>
       </header>
 
       {error && <p className="mb-3 text-center text-sm text-destructive" role="alert">{error}</p>}

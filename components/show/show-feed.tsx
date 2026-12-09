@@ -864,8 +864,13 @@ const [chats, setChats] = useState<Chat[]>([])
               <h2 className="font-bold">QR attendees</h2>
               <span className="text-xs text-muted-foreground">({qrAttendees.length})</span>
             </div>
-            <Button variant="ghost" onClick={() => setShowQrAttendees(false)}>
-              Close
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label="Close QR attendees"
+              onClick={() => setShowQrAttendees(false)}
+            >
+              <X className="h-4 w-4" />
             </Button>
           </div>
 
@@ -879,7 +884,9 @@ const [chats, setChats] = useState<Chat[]>([])
             </div>
           ) : qrAttendees.length === 0 ? (
             <div className="flex flex-1 flex-col p-4">
-              <p className="text-sm text-muted-foreground">People who are PRESENT at the EVENT venue.</p>
+              <p className="w-full text-center text-base font-semibold text-foreground sm:text-lg">
+                PEOPLE PRESENT AT THE EVENT
+              </p>
               <div className="flex flex-1 flex-col items-center justify-center gap-6 py-6 text-center">
                 <div className="max-w-md space-y-3">
                   <h3 className="text-2xl font-bold">Be the first to join in!</h3>
@@ -946,11 +953,13 @@ const [chats, setChats] = useState<Chat[]>([])
             </div>
             <Button
               variant="ghost"
+              size="icon"
+              aria-label="Close people across locations"
               onClick={() => {
                 setShowLocations(false)
               }}
             >
-              Close
+              <X className="h-4 w-4" />
             </Button>
           </div>
 
