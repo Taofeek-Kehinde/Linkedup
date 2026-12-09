@@ -190,6 +190,12 @@ interface UserCardProps {
 
 export function UserCard({ user, onChat, onPass, canChat }: UserCardProps) {
   const hasCandyCrown = Boolean(user.candy_completed_at)
+  const isOnline = user.is_active && !user.last_seen
+  const userStatus = isOnline
+    ? 'Online'
+    : user.last_seen
+      ? `Last seen ${new Date(user.last_seen).toLocaleTimeString()}`
+      : 'Offline'
 
 return (
      <div className="flex h-full items-center justify-center p-6">
@@ -215,30 +221,23 @@ return (
            </div>
 
            {/* User info */}
-           <div className="relative mt-4 space-y-4">
-             <div className="flex items-end justify-between">
-               <div className="flex items-center gap-2">
-                 <h2 className="text-2xl font-bold text-foreground">{user.username}</h2>
-               </div>
-               <div className="flex items-center gap-2">
-                 {user.is_upgraded && (
-                   <Badge className="bg-accent text-accent-foreground">Upgraded</Badge>
-                 )}
-               </div>
+           <div className="relative mt-4 space-y-3">
+             <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1">
+               <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                 {isOnline && <span className="h-1.5 w-1.5 rounded-full bg-green-500" aria-hidden="true" />}
+                 {userStatus}
+               </p>
+               <h2 className="text-2xl font-bold text-foreground">{user.username}</h2>
+               {user.is_upgraded && (
+                 <Badge className="bg-accent text-accent-foreground">Upgraded</Badge>
+               )}
              </div>
              {user.location && (
-               <p className="flex items-center gap-1 text-xs text-muted-foreground">
+               <p className="flex items-center justify-center gap-1 text-xs text-muted-foreground">
                  <MapPin className="h-3 w-3" />
                  {user.location}
                </p>
              )}
-             <p className="text-xs text-muted-foreground">
-               {user.is_active && !user.last_seen
-                 ? 'Online'
-                 : user.last_seen
-                 ? `Last seen ${new Date(user.last_seen).toLocaleTimeString()}`
-                 : 'Offline'}
-             </p>
 
              {/* Pass / Proof buttons */}
              <div className="flex gap-4 pt-2">

@@ -16,6 +16,94 @@
   animation: peep-record-progress 3s linear forwards;
 }
 
+@keyframes splash-screen-exit {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes splash-title-type {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+
+.splash-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: #000;
+}
+
+.splash-screen--exiting {
+  animation: splash-screen-exit 300ms ease-out forwards;
+}
+
+.splash-screen__content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  transform: translateY(-2px);
+}
+
+.splash-screen__logo {
+  display: block;
+  width: 144px;
+  height: 144px;
+  object-fit: contain;
+}
+
+.splash-screen__title {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  margin-top: -3px;
+  white-space: nowrap;
+}
+
+.splash-screen__typed {
+  display: block;
+  clip-path: inset(0 100% 0 0);
+  text-align: center;
+  animation: splash-title-type 850ms steps(12, end) 250ms forwards;
+}
+
+.splash-screen__typed--title {
+  color: #fff;
+  font-size: 18px;
+  font-weight: 750;
+  line-height: 1.2;
+}
+
+.splash-screen__typed--tagline {
+  color: #f5f500;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.2;
+  animation-delay: 1.2s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .splash-screen--exiting,
+  .splash-screen__typed {
+    animation: none;
+  }
+
+  .splash-screen__typed {
+    clip-path: inset(0);
+  }
+}
+
 /* LinkedUp - Mobile-first Social App Theme */
 :root {
   /* Dark theme as default for social app */
