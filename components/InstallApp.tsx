@@ -91,7 +91,7 @@ export default function InstallApp() {
         if (isIOS) {
 
             alert(
-                "Install TalkingStage:\n\n" +
+                "Install CandySwap:\n\n" +
                 "1. Tap Share button\n" +
                 "2. Select Add to Home Screen\n" +
                 "3. Tap Add"
@@ -125,7 +125,7 @@ export default function InstallApp() {
         if (result.outcome === "accepted") {
 
             console.log(
-                "TalkingStage installed"
+                "CandySwap installed"
             );
 
         }
