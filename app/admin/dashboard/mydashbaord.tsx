@@ -279,7 +279,7 @@ export default function MyDashboard() {
               ))}
             </span>
             <span className={styles.stageContent}>
-              <strong>CandyNight</strong>
+              <strong>PULL UP</strong>
               <span className={styles.countdownGrid} aria-label={`${countdownDays} days, ${countdownHours} hours, ${countdownMinutes} minutes, ${countdownSeconds} seconds`}>
                 <span className={styles.countdownUnit}>
                   <b>{String(countdownDays).padStart(2, "0")}</b>
