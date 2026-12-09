@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { MessageCircle, SkipForward, Video, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
+import { SelfieImage } from '@/components/show/user-card'
 
 type SocialVideoPost = {
   id: string
@@ -142,11 +143,24 @@ export function SocialVideoFeed({
             className="aspect-square w-full bg-black object-cover"
           />
           <div className="flex items-center justify-between gap-3 p-4">
-            <div className="min-w-0">
-              <p className="truncate font-semibold">{activePost.owner.username}</p>
-              <p className="text-xs text-muted-foreground">
-                {activePost.durationSeconds}s · {activePost.recordingMode === 'back' ? 'Back camera' : 'Selfie'}
-              </p>
+            <div className="flex min-w-0 items-center gap-3">
+              <SelfieImage
+                src={activePost.owner.selfieUrl}
+                alt={activePost.owner.username}
+                className="h-10 w-10 shrink-0 rounded-full object-cover"
+                fallbackClassName="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-muted/50"
+              />
+              <div className="min-w-0">
+                <div className="flex items-center gap-2">
+                  <p className="truncate font-semibold">{activePost.owner.username}</p>
+                  {activePost.owner.id === currentUserId && (
+                    <span className="text-xs text-muted-foreground">You</span>
+                  )}
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  {activePost.durationSeconds}s · {activePost.recordingMode === 'back' ? 'Back camera' : 'Selfie'}
+                </p>
+              </div>
             </div>
             <p className="shrink-0 text-xs text-muted-foreground">
               {new Date(activePost.createdAt).toLocaleDateString()}
@@ -154,19 +168,19 @@ export function SocialVideoFeed({
           </div>
           <div className="grid grid-cols-2 gap-3 px-4 pb-4">
             <Button
-              variant="outline"
-              onClick={() => void passPost(activePost.id)}
-              disabled={passingId !== null || talkingToId !== null || activePost.owner.id === currentUserId}
-            >
-              <SkipForward className="mr-2 h-4 w-4" />
-              Pass
-            </Button>
-            <Button
               onClick={() => void talkToOwner(activePost.owner.id)}
-              disabled={talkingToId !== null || passingId !== null || activePost.owner.id === currentUserId}
+              disabled={passingId !== null || talkingToId !== null || activePost.owner.id === currentUserId}
             >
               <MessageCircle className="mr-2 h-4 w-4" />
               {talkingToId === activePost.owner.id ? 'Opening...' : 'Talk'}
+            </Button>
+            <Button
+              variant="outline"
+              onClick={() => void passPost(activePost.id)}
+              disabled={talkingToId !== null || passingId !== null || activePost.owner.id === currentUserId}
+            >
+              <SkipForward className="mr-2 h-4 w-4" />
+              Pass
             </Button>
           </div>
         </article>

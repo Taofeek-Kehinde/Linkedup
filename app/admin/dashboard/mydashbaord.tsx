@@ -257,7 +257,7 @@ export default function MyDashboard() {
         </div>
       )}
 
-      <main className={styles.stageCard} aria-label="Talking Stage dashboard">
+      <main className={styles.stageCard} aria-label="Candy Swap Dashboard">
         <header className={styles.stageHeader}>
           <h1>CANDYSWAP</h1>
           <p>SWAP TO TALK</p>
