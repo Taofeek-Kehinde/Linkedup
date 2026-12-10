@@ -1,4 +1,4 @@
-const CACHE_NAME = "linkedup-cache-v5";
+const CACHE_NAME = "candyswap-cache-v6";
 
 const FILES_TO_CACHE = [
   "/",

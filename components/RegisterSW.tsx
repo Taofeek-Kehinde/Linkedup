@@ -27,7 +27,7 @@ export default function RegisterSW() {
               newWorker.addEventListener('statechange', () => {
                 // If a new worker is ready and waiting, force activation
                 if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
-                  if (confirm("A new version of LinkedUp is available! Reload to update?")) {
+                  if (confirm("A new version of CandySwap is available! Reload to update?")) {
                     newWorker.postMessage({ type: 'SKIP_WAITING' });
                   }
                 }

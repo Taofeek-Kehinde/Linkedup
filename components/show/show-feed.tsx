@@ -13,6 +13,7 @@ import { SocialVideoFeed } from '@/components/show/social-video-feed'
 import { QrCodeReader } from '@/components/qr-code-reader'
 
 import type { Event, EventUser, UserSession, Chat } from '@/lib/types'
+import { clearLocalSession } from '@/lib/utils/session'
 
 interface BroadcastMessage {
   id: string
@@ -936,7 +937,7 @@ const [chats, setChats] = useState<Chat[]>([])
                   </div>
                   {attendee.id !== currentUser.id && (
                     <Button variant="secondary" onClick={() => handleStartChat(attendee)}>
-                      Proof
+                      Talk
                     </Button>
                   )}
                 </div>
@@ -990,7 +991,7 @@ const [chats, setChats] = useState<Chat[]>([])
                     </div>
                   </div>
                   <Button variant="secondary" onClick={() => handleStartChat(u)}>
-                    Proof
+                    Talk
                   </Button>
                 </div>
               ))
@@ -1030,6 +1031,19 @@ const [chats, setChats] = useState<Chat[]>([])
       )}
 
       <div className="sticky bottom-0 z-40 bg-background/80 backdrop-blur-lg border-t border-border/50">
+        <div className="flex justify-center px-4 pt-2">
+          <Button
+            type="button"
+            variant="outline"
+            className="h-7 rounded-full border-white/20 bg-white/10 px-4 text-[10px] font-medium"
+            onClick={() => {
+              clearLocalSession()
+              router.replace('/')
+            }}
+          >
+            Leave Event
+          </Button>
+        </div>
         <div className="grid grid-cols-5 gap-1 px-2 py-2 sm:px-4">
           <Button
             variant={!showChats && !showQrAttendees && !showLocations && !activeSocialFeed ? 'secondary' : 'ghost'}

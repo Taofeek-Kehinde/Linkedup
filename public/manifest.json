@@ -1,6 +1,7 @@
 {
- "name": "TalkingStage - Connect at Events",
- "short_name": "TalkingStage",
+ "name": "CandySwap",
+ "short_name": "CandySwap",
+ "id": "/",
  "description": "Real-time event-based social app. Join events and connect with people.",
  "start_url": "/",
  "display": "standalone",
