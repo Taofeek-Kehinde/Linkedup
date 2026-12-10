@@ -227,17 +227,19 @@ return (
                  {isOnline && <span className="h-1.5 w-1.5 rounded-full bg-green-500" aria-hidden="true" />}
                  {userStatus}
                </p>
-               <h2 className="text-2xl font-bold text-foreground">{user.username}</h2>
+                 <div className="flex min-w-0 items-center gap-2">
+                   <h2 className="truncate text-2xl font-bold text-foreground">{user.username}</h2>
+                   {user.location && (
+                     <p className="flex shrink-0 items-center gap-1 whitespace-nowrap text-xs text-muted-foreground">
+                       <MapPin className="h-3 w-3" />
+                       {user.location}
+                     </p>
+                   )}
+                 </div>
                {user.is_upgraded && (
                  <Badge className="bg-accent text-accent-foreground">Upgraded</Badge>
                )}
              </div>
-             {user.location && (
-               <p className="flex items-center justify-center gap-1 text-xs text-muted-foreground">
-                 <MapPin className="h-3 w-3" />
-                 {user.location}
-               </p>
-             )}
 
              {/* Pass / Proof buttons */}
              <div className="flex gap-4 pt-2">
