@@ -62,6 +62,7 @@ export default function ChatPage() {
   const [showChatVideoCapture, setShowChatVideoCapture] = useState(false)
   const [postCaptureType, setPostCaptureType] = useState<'dump' | 'shop' | null>(null)
   const [candyGameComplete, setCandyGameComplete] = useState(false)
+  const canUseDumpAndShop = candyGameComplete || session?.joinedViaQr === true
   const [isPublishingPost, setIsPublishingPost] = useState(false)
   const [isSendingChatVideo, setIsSendingChatVideo] = useState(false)
   const [chatVideoError, setChatVideoError] = useState<string | null>(null)
@@ -934,14 +935,14 @@ function cancelReply() {
             <Button
               variant="outline"
               className="w-full justify-start"
-              disabled={!candyGameComplete}
+              disabled={!canUseDumpAndShop}
               onClick={() => {
                 setShowVideoOptions(false)
                 setPostError(null)
                 setPostCaptureType('dump')
               }}
             >
-              {!candyGameComplete
+              {!canUseDumpAndShop
                 ? <LockKeyhole className="mr-2 h-4 w-4" />
                 : <Video className="mr-2 h-4 w-4" />}
               DUMP video · 3s selfie or 9s back camera
@@ -949,19 +950,19 @@ function cancelReply() {
             <Button
               variant="outline"
               className="w-full justify-start"
-              disabled={!candyGameComplete}
+              disabled={!canUseDumpAndShop}
               onClick={() => {
                 setShowVideoOptions(false)
                 setPostError(null)
                 setPostCaptureType('shop')
               }}
             >
-              {!candyGameComplete
+              {!canUseDumpAndShop
                 ? <LockKeyhole className="mr-2 h-4 w-4" />
                 : <Video className="mr-2 h-4 w-4" />}
               SHOP video · 9s back camera only
             </Button>
-            {!candyGameComplete && (
+            {!canUseDumpAndShop && (
               <p className="text-center text-xs text-muted-foreground">
                 Get all five candies the same color to unlock DUMP and SHOP.
               </p>
@@ -1214,6 +1215,7 @@ function cancelReply() {
             chatId={chat.id}
             sessionToken={session.sessionToken}
             partnerName={partner.username}
+            hasQrFeedAccess={session.joinedViaQr === true}
             onOpenChat={(offerChatId) => router.push(`/show/${eventId}/chat/${offerChatId}`)}
             onCompletionChange={setCandyGameComplete}
           />

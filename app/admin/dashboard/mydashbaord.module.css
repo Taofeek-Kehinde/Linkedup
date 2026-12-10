@@ -35,11 +35,25 @@
   pointer-events: none;
 }
 
+.dashboardStack {
+  z-index: 2;
+  display: flex;
+  width: min(360px, 100%);
+  flex-direction: column;
+}
+
+.installButtonRow {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+  margin-top: 8px;
+}
+
 .stageCard {
   position: relative;
   z-index: 2;
   width: min(360px, 100%);
-  height: min(560px, calc(100dvh - 24px));
+  height: min(560px, calc(100dvh - 80px));
   min-height: 0;
   flex: 0 0 auto;
   box-sizing: border-box;
@@ -562,7 +576,7 @@
 
 @media (max-height: 600px) {
   .stageCard {
-    height: calc(100dvh - 24px);
+    height: calc(100dvh - 80px);
   }
 
   .stageHeader {

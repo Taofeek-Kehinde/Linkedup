@@ -70,20 +70,6 @@ export default function InstallApp() {
 
     }, []);
 
-    useEffect(() => {
-        if (!showButton) {
-            return;
-        }
-
-        const timeout = window.setTimeout(() => {
-            setShowButton(false);
-        }, 3000);
-
-        return () => window.clearTimeout(timeout);
-    }, [showButton]);
-
-
-
     async function installApp() {
 
 
@@ -151,9 +137,9 @@ export default function InstallApp() {
             type="button"
             onClick={installApp}
             aria-label="Install CandySwap"
-            className="fixed bottom-5 right-5 z-50 inline-flex items-center gap-1.5 rounded-full border border-white/40 bg-black/70 px-2.5 py-1 text-[8px] font-medium uppercase tracking-wide text-white shadow-sm backdrop-blur transition-colors hover:border-white/70 hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
+            className="inline-flex min-h-9 items-center gap-2 rounded-full border border-white bg-red-600 px-4 py-2 text-[10px] font-medium uppercase tracking-wide text-white shadow-sm transition-colors hover:border-white hover:bg-red-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400 sm:text-xs"
         >
-            <Download size={11} strokeWidth={1.75} aria-hidden="true" />
+            <Download size={14} strokeWidth={1.75} aria-hidden="true" />
             INSTALL CANDYSWAP
         </button>
     );

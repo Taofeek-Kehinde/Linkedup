@@ -15,6 +15,7 @@ type EventParticipant = {
   username: string
   selfie_url: string | null
   is_active: boolean
+  joined_via_qr: boolean
 }
 
 type EventContext = {
@@ -74,7 +75,7 @@ async function authenticateEventParticipant(
 
   const { data: participant, error: participantError } = await adminClient
     .from('event_users')
-    .select('id, event_id, username, selfie_url, is_active')
+    .select('id, event_id, username, selfie_url, is_active, joined_via_qr')
     .eq('id', participantId)
     .eq('event_id', eventId)
     .maybeSingle()
@@ -112,10 +113,15 @@ async function authenticateEventParticipant(
   return { adminClient, participant: participant as EventParticipant, eventExpiresAt }
 }
 
-async function getFeatureAccess(adminClient: ReturnType<typeof createAdminClient>, participantId: string) {
-  const { complete, error } = await getCandyInventoryProgress(adminClient, participantId)
-  if (complete === null) return { complete: null, error }
-  return { complete, error: null }
+async function getFeatureAccess(
+  adminClient: ReturnType<typeof createAdminClient>,
+  participant: Pick<EventParticipant, 'id' | 'joined_via_qr'>,
+) {
+  if (participant.joined_via_qr) return { available: true, error: null }
+
+  const { complete, error } = await getCandyInventoryProgress(adminClient, participant.id)
+  if (complete === null) return { available: null, error }
+  return { available: complete, error: null }
 }
 
 export async function GET(request: NextRequest, { params }: EventPostsRouteProps) {
@@ -129,14 +135,14 @@ export async function GET(request: NextRequest, { params }: EventPostsRouteProps
       return NextResponse.json({ error: 'Choose DUMP or SHOP.' }, { status: 400 })
     }
 
-    const { complete, error: progressError } = await getFeatureAccess(
+    const { available, error: progressError } = await getFeatureAccess(
       auth.adminClient,
-      auth.participant.id,
+      auth.participant,
     )
-    if (complete === null) {
+    if (available === null) {
       return NextResponse.json({ error: progressError }, { status: 500 })
     }
-    if (!complete) {
+    if (!available) {
       return NextResponse.json({
         error: 'Get all five candies the same color to unlock DUMP and SHOP.',
         featuresUnlocked: false,
@@ -239,7 +245,7 @@ export async function GET(request: NextRequest, { params }: EventPostsRouteProps
       })
     }
 
-    return NextResponse.json({ posts, featuresUnlocked: true }, {
+    return NextResponse.json({ posts, featuresUnlocked: available }, {
       headers: { 'Cache-Control': 'private, no-store, max-age=0' },
     })
   } catch (error) {
@@ -254,14 +260,14 @@ export async function POST(request: NextRequest, { params }: EventPostsRouteProp
     const auth = await authenticateEventParticipant(request, eventId)
     if ('response' in auth) return auth.response
 
-    const { complete, error: progressError } = await getFeatureAccess(
+    const { available, error: progressError } = await getFeatureAccess(
       auth.adminClient,
-      auth.participant.id,
+      auth.participant,
     )
-    if (complete === null) {
+    if (available === null) {
       return NextResponse.json({ error: progressError }, { status: 500 })
     }
-    if (!complete) {
+    if (!available) {
       return NextResponse.json({
         error: 'Get all five candies the same color to unlock DUMP and SHOP.',
         featuresUnlocked: false,

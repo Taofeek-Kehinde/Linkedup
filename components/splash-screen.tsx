@@ -8,8 +8,8 @@ export function SplashScreen() {
   const [isExiting, setIsExiting] = useState(false)
 
   useEffect(() => {
-    const exitTimeout = window.setTimeout(() => setIsExiting(true), 5700)
-    const hideTimeout = window.setTimeout(() => setIsVisible(false), 6000)
+    const exitTimeout = window.setTimeout(() => setIsExiting(true), 2700)
+    const hideTimeout = window.setTimeout(() => setIsVisible(false), 3000)
     return () => {
       window.clearTimeout(exitTimeout)
       window.clearTimeout(hideTimeout)

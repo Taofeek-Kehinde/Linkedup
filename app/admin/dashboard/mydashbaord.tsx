@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, useCallback } from "react";
 import { CalendarDays, CalendarPlus, Camera, Link2, Pointer, Users, Video } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import InstallApp from "@/components/InstallApp";
 import { Button } from "@/components/ui/button";
 import {
   Sheet,
@@ -257,76 +258,81 @@ export default function MyDashboard() {
         </div>
       )}
 
-      <main className={styles.stageCard} aria-label="Candy Swap Dashboard">
-        <header className={styles.stageHeader}>
-          <h1>CANDYSWAP</h1>
-          <p>SWAP TO TALK</p>
-        </header>
+      <div className={styles.dashboardStack}>
+        <main className={styles.stageCard} aria-label="Candy Swap Dashboard">
+          <header className={styles.stageHeader}>
+            <h1>CANDYSWAP</h1>
+            <p>SWAP TO TALK</p>
+          </header>
 
-        <div className={styles.stageButtonWrap}>
-          {isStageActive && <Pointer className={styles.liveHand} aria-hidden="true" />}
-          <button
-            className={stageButtonClassName}
-            onClick={handleClockClick}
-            type="button"
-            disabled={!isStageActive}
-            aria-label={isStageActive ? "Open live stage link" : "Countdown to Sunday at 3 PM"}
-          >
-            <span className={styles.ringArc} aria-hidden="true" />
-            <span className={styles.stagePhoto} aria-hidden="true">
-              {stageImages.map((image, index) => (
-                <img key={image} src={image} alt="" style={{ animationDelay: `${index * 3}s` }} />
-              ))}
-            </span>
-            <span className={styles.stageContent}>
-              <strong>PULL UP</strong>
-              <span className={styles.countdownGrid} aria-label={`${countdownDays} days, ${countdownHours} hours, ${countdownMinutes} minutes, ${countdownSeconds} seconds`}>
-                <span className={styles.countdownUnit}>
-                  <b>{String(countdownDays).padStart(2, "0")}</b>
-                  <small>Days</small>
-                </span>
-                <span className={styles.countdownUnit}>
-                  <b>{String(countdownHours).padStart(2, "0")}</b>
-                  <small>Hours</small>
-                </span>
-                <span className={styles.countdownUnit}>
-                  <b>{String(countdownMinutes).padStart(2, "0")}</b>
-                  <small>Mins</small>
-                </span>
-                <span className={styles.countdownUnit}>
-                  <b>{String(countdownSeconds).padStart(2, "0")}</b>
-                  <small>Sec</small>
-                </span>
+          <div className={styles.stageButtonWrap}>
+            {isStageActive && <Pointer className={styles.liveHand} aria-hidden="true" />}
+            <button
+              className={stageButtonClassName}
+              onClick={handleClockClick}
+              type="button"
+              disabled={!isStageActive}
+              aria-label={isStageActive ? "Open live stage link" : "Countdown to Sunday at 3 PM"}
+            >
+              <span className={styles.ringArc} aria-hidden="true" />
+              <span className={styles.stagePhoto} aria-hidden="true">
+                {stageImages.map((image, index) => (
+                  <img key={image} src={image} alt="" style={{ animationDelay: `${index * 3}s` }} />
+                ))}
               </span>
-              {stageLoadError ? <small role="alert">{stageLoadError}</small> : null}
-            </span>
-          </button>
-        </div>
+              <span className={styles.stageContent}>
+                <strong>PULL UP</strong>
+                <span className={styles.countdownGrid} aria-label={`${countdownDays} days, ${countdownHours} hours, ${countdownMinutes} minutes, ${countdownSeconds} seconds`}>
+                  <span className={styles.countdownUnit}>
+                    <b>{String(countdownDays).padStart(2, "0")}</b>
+                    <small>Days</small>
+                  </span>
+                  <span className={styles.countdownUnit}>
+                    <b>{String(countdownHours).padStart(2, "0")}</b>
+                    <small>Hours</small>
+                  </span>
+                  <span className={styles.countdownUnit}>
+                    <b>{String(countdownMinutes).padStart(2, "0")}</b>
+                    <small>Mins</small>
+                  </span>
+                  <span className={styles.countdownUnit}>
+                    <b>{String(countdownSeconds).padStart(2, "0")}</b>
+                    <small>Sec</small>
+                  </span>
+                </span>
+                {stageLoadError ? <small role="alert">{stageLoadError}</small> : null}
+              </span>
+            </button>
+          </div>
 
-        <div className={styles.buttonRow}>
-          <button
-            className={styles.actionButtonLink}
-            onClick={handleOpenEventOptions}
-            type="button"
-            title="Open event options"
-          >
-            <CalendarDays className="h-3.5 w-3.5 text-amber-300" aria-hidden="true" />
-            EVENTS
-          </button>
-          <button
-            className={styles.actionButtonShowup}
-            onClick={() => {
-              setPeepRequestError(null);
-              setIsPeepSheetOpen(true);
-            }}
-            type="button"
-            title="Open proof options"
-          >
-            PROOF
-            <Video className="h-3.5 w-3.5 text-rose-400" aria-hidden="true" />
-          </button>
+          <div className={styles.buttonRow}>
+            <button
+              className={styles.actionButtonLink}
+              onClick={handleOpenEventOptions}
+              type="button"
+              title="Open event options"
+            >
+              <CalendarDays className="h-3.5 w-3.5 text-amber-300" aria-hidden="true" />
+              EVENTS
+            </button>
+            <button
+              className={styles.actionButtonShowup}
+              onClick={() => {
+                setPeepRequestError(null);
+                setIsPeepSheetOpen(true);
+              }}
+              type="button"
+              title="Open proof options"
+            >
+              PROOF
+              <Video className="h-3.5 w-3.5 text-rose-400" aria-hidden="true" />
+            </button>
+          </div>
+        </main>
+        <div className={styles.installButtonRow}>
+          <InstallApp />
         </div>
-      </main>
+      </div>
 
       <Sheet open={isEventSheetOpen} onOpenChange={setIsEventSheetOpen}>
         <SheetContent

@@ -41,6 +41,7 @@ type CandyMatchGameProps = {
   chatId: string
   sessionToken: string
   partnerName: string
+  hasQrFeedAccess?: boolean
   onOpenChat: (chatId: string) => void
   onCompletionChange?: (complete: boolean) => void
 }
@@ -53,7 +54,14 @@ const CANDY_IMAGE_BY_COLOR: Record<CandyColor, string> = {
   yellow: '/candies/five.jpeg',
 }
 
-export function CandyMatchGame({ chatId, sessionToken, partnerName, onOpenChat, onCompletionChange }: CandyMatchGameProps) {
+export function CandyMatchGame({
+  chatId,
+  sessionToken,
+  partnerName,
+  hasQrFeedAccess = false,
+  onOpenChat,
+  onCompletionChange,
+}: CandyMatchGameProps) {
   const [game, setGame] = useState<CandyGameState | null>(null)
   const [countdownNow, setCountdownNow] = useState(Date.now())
   const [isLoading, setIsLoading] = useState(true)
@@ -319,7 +327,9 @@ export function CandyMatchGame({ chatId, sessionToken, partnerName, onOpenChat, 
       </p>
       <p className="mt-1 text-center text-[10px] text-purple-200/70" aria-live="polite">
         {game?.featuresUnlocked
-          ? 'DUMP + SHOP unlocked'
+          ? 'Candy crown earned. DUMP + SHOP unlocked.'
+          : hasQrFeedAccess
+            ? 'QR check-in unlocks DUMP + SHOP. Match all five candies to earn the crown.'
           : 'Get all five candies the same color to unlock DUMP + SHOP'}
       </p>
       {notice && <p className="mt-2 text-center text-xs text-emerald-200" role="status">{notice}</p>}

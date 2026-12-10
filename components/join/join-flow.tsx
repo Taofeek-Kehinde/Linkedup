@@ -30,6 +30,7 @@ function getUserSession(eventUser: EventUser): UserSession {
     isUpgraded: eventUser.is_upgraded,
     isVip: eventUser.is_vip,
     isActive: eventUser.is_active ?? true,
+    joinedViaQr: eventUser.joined_via_qr === true,
   }
 }
 

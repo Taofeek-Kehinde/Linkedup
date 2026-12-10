@@ -1,7 +1,6 @@
 import type { Metadata } from 'next'
 import { Geist, Geist_Mono } from 'next/font/google'
 import RegisterSW from "@/components/RegisterSW";
-import InstallApp from "@/components/InstallApp";
 import { SplashScreen } from '@/components/splash-screen'
 import './globals.css'
 
@@ -43,7 +42,6 @@ export default function RootLayout({
 
       <SplashScreen />
       <RegisterSW />
-      <InstallApp />
 
         {/* PAGE CONTENT */}
         <main>{children}</main>

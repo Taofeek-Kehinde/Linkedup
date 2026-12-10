@@ -3,7 +3,7 @@
 import { useEffect, useState, use } from 'react'
 import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
-import { getLocalSession, clearLocalSession } from '@/lib/utils/session'
+import { getLocalSession, setLocalSession, clearLocalSession } from '@/lib/utils/session'
 import { EventIdentityRequestError, requestEventIdentity } from '@/lib/utils/event-identity-client'
 import { Spinner } from '@/components/ui/spinner'
 import { ShowFeed } from '@/components/show/show-feed'
@@ -105,6 +105,12 @@ export default function ShowPage({ params }: { params: Promise<{ eventId: string
         return
       }
 
+      const refreshedSession = {
+        ...localSession,
+        joinedViaQr: user.joined_via_qr === true,
+      }
+      setLocalSession(refreshedSession)
+      setSession(refreshedSession)
       setCurrentUser({ ...user, vibe_key: localSession.vibeKey })
       setIsLoading(false)
     }

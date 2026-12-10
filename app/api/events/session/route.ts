@@ -152,6 +152,7 @@ export async function POST(request: NextRequest) {
         return responseWithNoStore({ error: 'Could not apply the QR join status.' }, 503)
       }
       activeUser.is_vip = true
+      activeUser.joined_via_qr = true
     }
 
     if (action === 'deactivate') {

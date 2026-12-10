@@ -859,12 +859,7 @@ const [chats, setChats] = useState<Chat[]>([])
         />
       ) : showQrAttendees ? (
         <div className="flex-1 flex flex-col">
-          <div className="p-4 border-b border-border/50 bg-background/80 backdrop-blur sticky top-0 z-10 flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <MapPin className="h-4 w-4 text-primary" />
-              <h2 className="font-bold">QR attendees</h2>
-              <span className="text-xs text-muted-foreground">({qrAttendees.length})</span>
-            </div>
+          <div className="flex items-center justify-end border-b border-border/50 bg-background/80 p-2 backdrop-blur sticky top-0 z-10">
             <Button
               variant="ghost"
               size="icon"
@@ -886,7 +881,7 @@ const [chats, setChats] = useState<Chat[]>([])
           ) : qrAttendees.length === 0 ? (
             <div className="flex flex-1 flex-col p-4">
               <p className="w-full text-center text-base font-semibold text-foreground sm:text-lg">
-                PEOPLE PRESENT AT THE EVENT
+                PEOPLE PRESENT AT THE VENUE
               </p>
               <div className="flex flex-1 flex-col items-center justify-center gap-6 py-6 text-center">
                 <div className="max-w-md space-y-3">

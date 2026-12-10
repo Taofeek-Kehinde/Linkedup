@@ -30,6 +30,7 @@ export interface EventUser {
   auth_user_id: string | null
   location: string | null
   created_at: string
+  joined_via_qr?: boolean
   candy_completed_at?: string | null
 }
 
@@ -86,6 +87,7 @@ export interface UserSession {
   isUpgraded: boolean
   isVip: boolean
   isActive: boolean
+  joinedViaQr?: boolean
 }
 
 // Form types
